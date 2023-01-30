@@ -632,7 +632,9 @@ class RenderVirtualizingCellsWidget extends RenderBox
                   (dataGridConfiguration.gridLinesVisibility ==
                           GridLinesVisibility.horizontal ||
                       dataGridConfiguration.gridLinesVisibility ==
-                          GridLinesVisibility.both))
+                          GridLinesVisibility.both ||
+                      dataGridConfiguration.gridLinesVisibility ==
+                          GridLinesVisibility.bottom))
               ? constraints.maxHeight -
                   dataGridConfiguration.dataGridThemeHelper!.gridLineStrokeWidth
               : constraints.maxHeight);
@@ -749,7 +751,9 @@ class RenderVirtualizingCellsWidget extends RenderBox
           dataGridConfiguration.gridLinesVisibility ==
                   GridLinesVisibility.both ||
               dataGridConfiguration.gridLinesVisibility ==
-                  GridLinesVisibility.horizontal;
+                  GridLinesVisibility.horizontal ||
+              dataGridConfiguration.gridLinesVisibility ==
+                  GridLinesVisibility.bottom;
 
       dataGridConfiguration.boxPainter!.paint(
           context.canvas,

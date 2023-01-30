@@ -1157,6 +1157,9 @@ class ColumnSizer {
       case GridLinesVisibility.horizontal:
         return Size(isFirstColumn ? strokeWidth : 0,
             rowIndex == 0 ? (strokeWidth + strokeWidth) : strokeWidth);
+      case GridLinesVisibility.bottom:
+        return Size(isFirstColumn ? strokeWidth : 0,
+            rowIndex == 0 ? (strokeWidth + strokeWidth) : strokeWidth);
     }
   }
 
