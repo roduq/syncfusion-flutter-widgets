@@ -72,6 +72,9 @@ enum GridLinesVisibility {
 
   /// Only horizontal borders are visible.
   horizontal,
+
+  /// Only horizontal borders are visible.
+  bottom,
 }
 
 /// Determines how the width of the columns are adjusted.

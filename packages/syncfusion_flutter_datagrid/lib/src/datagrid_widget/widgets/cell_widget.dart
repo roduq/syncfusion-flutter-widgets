@@ -2045,6 +2045,10 @@ BorderDirectional _getCellBorder(
           !isStackedHeaderCell &&
           !isTableSummaryCell &&
           !isHeaderCell;
+  final bool canDrawBottomBorder =
+      dataGridConfiguration.gridLinesVisibility == GridLinesVisibility.bottom &&
+          !isHeaderCell &&
+          !isStackedHeaderCell;
 
   final GridColumn firstVisibleColumn = dataGridConfiguration.columns
       .firstWhere((GridColumn column) => column.visible && column.width != 0.0);
@@ -2174,7 +2178,8 @@ BorderDirectional _getCellBorder(
   BorderSide getBottomBorder() {
     if (canDrawHorizontalBorder ||
         canDrawHeaderHorizontalBorder ||
-        canDrawBottomFrozenBorder) {
+        canDrawBottomFrozenBorder ||
+        canDrawBottomBorder) {
       if (canDrawBottomFrozenBorder &&
           !isStackedHeaderCell &&
           !isFrozenPaneElevationApplied) {
