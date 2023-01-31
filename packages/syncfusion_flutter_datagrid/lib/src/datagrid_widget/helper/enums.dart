@@ -73,7 +73,7 @@ enum GridLinesVisibility {
   /// Only horizontal borders are visible.
   horizontal,
 
-  /// Only horizontal borders are visible.
+  /// Only bottom header border is visible.
   bottom,
 }
 
