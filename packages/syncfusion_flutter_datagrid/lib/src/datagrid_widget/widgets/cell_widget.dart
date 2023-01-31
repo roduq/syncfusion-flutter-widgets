@@ -2058,21 +2058,25 @@ BorderDirectional _getCellBorder(
   // To draw the top outer border for the DataGrid.
   final bool canDrawGridTopOuterBorder = rowIndex == 0 &&
       dataGridConfiguration.headerGridLinesVisibility !=
-          GridLinesVisibility.none && dataGridConfiguration.headerGridLinesVisibility !=
+          GridLinesVisibility.none &&
+      dataGridConfiguration.headerGridLinesVisibility !=
           GridLinesVisibility.bottom;
 
   // To draw the left outer border for the DataGrid Headers.
   final bool canDrawGridHeaderLeftOuterBorder =
       (isHeaderCell || isStackedHeaderCell) &&
           dataGridConfiguration.headerGridLinesVisibility !=
-              GridLinesVisibility.none && dataGridConfiguration.headerGridLinesVisibility !=GridLinesVisibility.bottom
+              GridLinesVisibility.none &&
+          dataGridConfiguration.headerGridLinesVisibility !=
+              GridLinesVisibility.bottom &&
           column.columnName == firstVisibleColumn.columnName;
 
   // To draw the left outer border for the DataGrid Rows.
   final bool canDrawGridRowsLeftOuterBorder = (isRowCell ||
           isTableSummaryCell ||
           isCheckboxCell) &&
-      dataGridConfiguration.gridLinesVisibility != GridLinesVisibility.none &&dataGridConfiguration.gridLinesVisibility != GridLinesVisibility.bottom &&
+      dataGridConfiguration.gridLinesVisibility != GridLinesVisibility.none &&
+      dataGridConfiguration.gridLinesVisibility != GridLinesVisibility.bottom &&
       column.columnName == firstVisibleColumn.columnName;
 
   // Frozen column and row checking

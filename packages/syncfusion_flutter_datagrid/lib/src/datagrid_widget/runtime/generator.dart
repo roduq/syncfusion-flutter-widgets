@@ -856,9 +856,7 @@ class RowGenerator {
 
       final bool canDrawHorizontalBorder = (gridLinesVisibility ==
                   GridLinesVisibility.horizontal ||
-              gridLinesVisibility == GridLinesVisibility.both ||
-              dataGridConfiguration.gridLinesVisibility ==
-                  GridLinesVisibility.bottom) &&
+              gridLinesVisibility == GridLinesVisibility.both) &&
           grid_helper.getTableSummaryCount(
                   dataGridConfiguration, GridTableSummaryRowPosition.bottom) <=
               0;
