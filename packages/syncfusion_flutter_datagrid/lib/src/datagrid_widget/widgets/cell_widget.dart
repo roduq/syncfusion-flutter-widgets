@@ -2046,9 +2046,9 @@ BorderDirectional _getCellBorder(
           !isTableSummaryCell &&
           !isHeaderCell;
   final bool canDrawBottomBorder =
-      dataGridConfiguration.gridLinesVisibility == GridLinesVisibility.bottom &&
-          !isHeaderCell &&
-          !isStackedHeaderCell;
+      dataGridConfiguration.headerGridLinesVisibility ==
+              GridLinesVisibility.bottom &&
+          (isHeaderCell || isStackedHeaderCell);
 
   final GridColumn firstVisibleColumn = dataGridConfiguration.columns
       .firstWhere((GridColumn column) => column.visible && column.width != 0.0);
