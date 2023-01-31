@@ -862,6 +862,11 @@ class RowGenerator {
           grid_helper.getTableSummaryCount(
                   dataGridConfiguration, GridTableSummaryRowPosition.bottom) <=
               0;
+      final bool canDrawBottomBorder = gridLinesVisibility ==
+              GridLinesVisibility.bottom &&
+          grid_helper.getTableSummaryCount(
+                  dataGridConfiguration, GridTableSummaryRowPosition.bottom) <=
+              0;
       final bool canDrawVerticalBorder =
           gridLinesVisibility == GridLinesVisibility.vertical ||
               gridLinesVisibility == GridLinesVisibility.both;
@@ -879,7 +884,7 @@ class RowGenerator {
                   color: themeData.frozenPaneLineColor,
                   width: themeData.frozenPaneLineWidth)
               : BorderSide.none,
-          bottom: canDrawHorizontalBorder
+          bottom: canDrawHorizontalBorder || canDrawBottomBorder
               ? BorderSide(
                   color: themeData.gridLineColor,
                   width: themeData.gridLineStrokeWidth)
