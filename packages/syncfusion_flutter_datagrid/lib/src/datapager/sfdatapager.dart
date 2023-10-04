@@ -891,16 +891,14 @@ class SfDataPagerState extends State<SfDataPager> {
 
   Widget _getIcon(String type, IconData iconData, bool visible) {
     Icon buildIcon() {
-      return Icon(iconData,
-          key: ValueKey<String>(type),
-          size: 20,
-          color: visible
-              ? _dataPagerThemeHelper!.brightness == Brightness.light
-                  ? _dataPagerThemeHelper!.disabledItemTextStyle.color
-                      ?.withOpacity(0.54)
-                  : _dataPagerThemeHelper!.disabledItemTextStyle.color
-                      ?.withOpacity(0.65)
-              : _dataPagerThemeHelper!.disabledItemTextStyle.color);
+      return Icon(
+        iconData,
+        key: ValueKey<String>(type),
+        size: 20,
+        color: visible
+            ? _dataPagerThemeHelper!.itemTextStyle.color
+            : _dataPagerThemeHelper!.disabledItemTextStyle.color,
+      );
     }
 
     if (widget.direction == Axis.vertical) {
