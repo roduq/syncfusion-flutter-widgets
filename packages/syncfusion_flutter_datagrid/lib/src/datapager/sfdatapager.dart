@@ -1,4 +1,5 @@
 // ignore_for_file: avoid_setters_without_getters, avoid_redundant_argument_values
+import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -51,10 +52,10 @@ bool _suspendDataPagerUpdate = false;
 ///     SfDataGrid(
 ///      source: _ dataGridSource,
 ///      columns: <GridColumn>[
-///       GridColumn(columnName: 'id', label: Container(child: Text('ID'))),
-///       GridColumn(columnName: 'name', label: Container(child: Text('Name'))),
-///       GridColumn(columnName: 'designation', label: Container(child: Text('Designation'))),
-///       GridColumn(columnName: 'salary', label: Container(child: Text('Salary'))),
+///       GridNumericColumn(mappingName: 'id', headerText: 'ID'),
+///       GridTextColumn(mappingName: 'name', headerText: 'Name'),
+///       GridTextColumn(mappingName: 'designation', headerText: 'Designation'),
+///       GridNumericColumn(mappingName: 'salary', headerText: 'Salary'),
 ///      ],
 ///     ),
 ///     SfDataPager(
@@ -174,44 +175,26 @@ class DataPagerController extends _DataPagerChangeNotifier {
 /// ```dart
 /// @override
 /// Widget build(BuildContext context) {
-///  return Scaffold(
-///    appBar: AppBar(
-///      title: const Text('Syncfusion Flutter DataGrid'),
-///    ),
-///    body: Column(
-///      children: [
-///        SfDataGrid(source: dataGridSource, columns: [
-///          GridColumn(
-///              columnName: 'id',
-///              label: Container(
-///                  alignment: Alignment.center,
-///                  child: Text('ID'))),
-///          GridColumn(
-///              columnName: 'name',
-///              label: Container(
-///                  alignment: Alignment.center,
-///                  child: Text('Name'))),
-///          GridColumn(
-///              columnName: 'designation',
-///              label: Container(
-///                  alignment: Alignment.center,
-///                  child: Text(
-///                    'Designation',
-///                  ))),
-///          GridColumn(
-///              columnName: 'salary',
-///              label: Container(
-///                  alignment: Alignment.center,
-///                  child: Text('Salary'))),
-///        ]),
-///        SfDataPager(
-///          pageCount: paginatedDataTable.length / rowsPerPage,
-///          visibleItemsCount: 5,
-///          delegate: dataGridSource,
-///        ),
-///      ],
-///    ),
-///  );
+///   return Scaffold(
+///     appBar: AppBar(
+///       title: const Text('Syncfusion Flutter DataGrid'),
+///     ),
+///     body: Column(
+///       children: [
+///         SfDataGrid(source: dataGridSource, columns: [
+///           GridTextColumn(columnName: 'id', label: Text('ID')),
+///           GridTextColumn(columnName: 'name', label: Text('Name')),
+///           GridTextColumn(columnName: 'designation', label: Text('Designation')),
+///           GridTextColumn(columnName: 'salary', label: Text('Salary')),
+///         ]),
+///         SfDataPager(
+///           pageCount: paginatedDataTable.length / rowsPerPage,
+///           visibleItemsCount: 5,
+///           delegate: dataGridSource,
+///         ),
+///       ],
+///     ),
+///   );
 /// }
 /// ```
 ///
@@ -258,29 +241,30 @@ class SfDataPager extends StatefulWidget {
   ///
   /// The [pageCount] and [delegate] argument must be defined and must not
   /// be null.
-  const SfDataPager(
-      {required this.pageCount,
-      required this.delegate,
-      Key? key,
-      this.direction = Axis.horizontal,
-      this.itemWidth = 50.0,
-      this.itemHeight = 50.0,
-      this.itemPadding = const EdgeInsets.all(5),
-      this.navigationItemHeight = 50.0,
-      this.navigationItemWidth = 50.0,
-      this.firstPageItemVisible = true,
-      this.lastPageItemVisible = true,
-      this.nextPageItemVisible = true,
-      this.previousPageItemVisible = true,
-      this.visibleItemsCount = 5,
-      this.initialPageIndex = 0,
-      this.pageItemBuilder,
-      this.onPageNavigationStart,
-      this.onPageNavigationEnd,
-      this.onRowsPerPageChanged,
-      this.availableRowsPerPage = const <int>[10, 15, 20],
-      this.controller})
-      : assert(pageCount > 0),
+  const SfDataPager({
+    required this.pageCount,
+    required this.delegate,
+    Key? key,
+    this.direction = Axis.horizontal,
+    this.itemWidth = 50.0,
+    this.itemHeight = 50.0,
+    this.itemPadding = const EdgeInsets.all(5),
+    this.navigationItemHeight = 50.0,
+    this.navigationItemWidth = 50.0,
+    this.firstPageItemVisible = true,
+    this.lastPageItemVisible = true,
+    this.nextPageItemVisible = true,
+    this.previousPageItemVisible = true,
+    this.visibleItemsCount = 5,
+    this.initialPageIndex = 0,
+    this.pageItemBuilder,
+    this.onPageNavigationStart,
+    this.onPageNavigationEnd,
+    this.onRowsPerPageChanged,
+    this.availableRowsPerPage = const <int>[10, 15, 20],
+    this.controller,
+    this.centerPageNumber = true,
+  })  : assert(pageCount > 0),
         assert(itemHeight > 0 && itemWidth > 0),
         assert(availableRowsPerPage.length != 0),
         assert((firstPageItemVisible ||
@@ -394,6 +378,8 @@ class SfDataPager extends StatefulWidget {
   ///
   /// The given list will be shown in [DropdownButton] widget.
   final List<int> availableRowsPerPage;
+
+  final bool centerPageNumber;
 
   @override
   SfDataPagerState createState() => SfDataPagerState();
@@ -510,17 +496,7 @@ class SfDataPagerState extends State<SfDataPager> {
   @override
   void initState() {
     super.initState();
-    // Issue:
-    // FLUT-835616 - SfDataPager's Rows per page dropdown value is not set
-    // based on the SfDataGrid's rowsPerPage property on initial loading.
-    //
-    // Fix:
-    // We have to check the `availableRowsPerPage` list contains the rows per page value
-    // from the SfDataGrid's rowsPerPage property. If it contains,
-    // then we have to set the rows per page value from the SfDataGrid's rowsPerPage property.
-    // Otherwise, we have to set the first value from the `availableRowsPerPage` list.
-    _rowsPerPage = _getAvailableRowsPerPage(getRowsPerPage(widget.delegate));
-
+    _rowsPerPage = widget.availableRowsPerPage[0];
     _setRowsPerPageLabelSize();
 
     /// Set page count in DataGridSource.
@@ -532,14 +508,6 @@ class SfDataPagerState extends State<SfDataPager> {
     _controller = widget.controller ?? DataPagerController()
       ..addListener(_handleDataPagerControlPropertyChanged);
     _addDelegateListener();
-  }
-
-  int? _getAvailableRowsPerPage(int? count) {
-    if (count != null && widget.availableRowsPerPage.contains(count)) {
-      return count;
-    } else {
-      return widget.availableRowsPerPage[0];
-    }
   }
 
   void _addDelegateListener() {
@@ -581,7 +549,7 @@ class SfDataPagerState extends State<SfDataPager> {
         final int index = _resolveToItemIndex(widget.initialPageIndex);
         _handlePageItemTapped(index);
         WidgetsBinding.instance.addPostFrameCallback((Duration timeStamp) {
-          final double distance = _getCumulativeSize(index);
+          final double distance = _getScrollOffset(index);
           _scrollTo(distance, canUpdate: true);
           _setCurrentPageIndex(index);
         });
@@ -592,7 +560,7 @@ class SfDataPagerState extends State<SfDataPager> {
       _isRowsPerPageChanged = false;
       _handlePageItemTapped(_currentPageIndex);
       WidgetsBinding.instance.addPostFrameCallback((Duration timeStamp) {
-        final double distance = _getCumulativeSize(_currentPageIndex);
+        final double distance = _getScrollOffset(_currentPageIndex);
         _scrollTo(distance, canUpdate: true);
         _setCurrentPageIndex(_currentPageIndex);
       });
@@ -632,6 +600,10 @@ class SfDataPagerState extends State<SfDataPager> {
     final bool canChange = await _canChangePage(index);
 
     if (canChange) {
+      if (widget.centerPageNumber) {
+        final double distance = _getScrollOffset(index);
+        _scrollTo(distance, canUpdate: true);
+      }
       setState(() {
         _setCurrentPageIndex(index);
         _isDirty = true;
@@ -708,7 +680,8 @@ class SfDataPagerState extends State<SfDataPager> {
         }
 
         final int index = _resolveToItemIndex(widget.initialPageIndex);
-        final double distance = _getCumulativeSize(index);
+        final double distance = _getScrollOffset(index);
+
         await _scrollTo(distance, canUpdate: true);
         _setCurrentPageIndex(index);
         _raisePageNavigationEnd(index);
@@ -783,17 +756,25 @@ class SfDataPagerState extends State<SfDataPager> {
     return previousPageIndex.isNegative ? -1 : previousPageIndex;
   }
 
+  double _getCenterOffset() {
+    return widget.centerPageNumber
+        ? _getButtonSize(widget.itemHeight, widget.itemWidth) *
+            ((widget.visibleItemsCount - 1) / 2).floorToDouble()
+        : 0;
+  }
+
   double _getScrollOffset(int index) {
     final double origin = _getCumulativeSize(index);
     final double scrollOffset = _scrollController!.offset;
     final double corner =
         origin + _getButtonSize(widget.itemHeight, widget.itemWidth);
+    final double centerOffset = _getCenterOffset();
     final double currentViewSize = scrollOffset + _scrollViewPortSize;
     double offset = 0;
-    if (corner > currentViewSize) {
-      offset = scrollOffset + (corner - currentViewSize);
-    } else if (origin < scrollOffset) {
-      offset = scrollOffset - (scrollOffset - origin);
+    if (corner + centerOffset > currentViewSize) {
+      offset = scrollOffset + (corner + centerOffset - currentViewSize);
+    } else if (origin - centerOffset < scrollOffset) {
+      offset = scrollOffset - (scrollOffset - (origin - centerOffset));
     } else {
       offset = scrollOffset;
     }
