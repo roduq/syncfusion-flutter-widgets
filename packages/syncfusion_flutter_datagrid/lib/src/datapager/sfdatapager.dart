@@ -264,6 +264,7 @@ class SfDataPager extends StatefulWidget {
     this.availableRowsPerPage = const <int>[10, 15, 20],
     this.controller,
     this.centerPageNumber = true,
+    this.aligment,
   })  : assert(pageCount > 0),
         assert(itemHeight > 0 && itemWidth > 0),
         assert(availableRowsPerPage.length != 0),
@@ -380,6 +381,8 @@ class SfDataPager extends StatefulWidget {
   final List<int> availableRowsPerPage;
 
   final bool centerPageNumber;
+
+  final Alignment? aligment;
 
   @override
   SfDataPagerState createState() => SfDataPagerState();
@@ -1572,13 +1575,14 @@ class SfDataPagerState extends State<SfDataPager> {
         width: dataPagerConstraint.maxWidth,
         height: dataPagerConstraint.maxHeight,
         child: Align(
-            alignment: _isRTL
-                ? canEnablePagerLabel
-                    ? Alignment.centerRight
-                    : Alignment.center
-                : canEnablePagerLabel
-                    ? Alignment.centerLeft
-                    : Alignment.center,
+            alignment: widget.aligment ??
+                (_isRTL
+                    ? canEnablePagerLabel
+                        ? Alignment.centerRight
+                        : Alignment.center
+                    : canEnablePagerLabel
+                        ? Alignment.centerLeft
+                        : Alignment.center),
             child: SizedBox(
                 width: _getDataPagerWidth(
                     canEnableDataPagerLabel: canEnablePagerLabel,
