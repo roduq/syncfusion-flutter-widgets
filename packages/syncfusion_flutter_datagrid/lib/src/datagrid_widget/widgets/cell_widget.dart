@@ -2424,10 +2424,16 @@ BorderDirectional _getCellBorder(
           !isStackedHeaderCell &&
           !isTableSummaryCell &&
           !isHeaderCell;
-  final bool canDrawBottomBorder =
-      dataGridConfiguration.headerGridLinesVisibility ==
+  final bool canDrawBottomBorder = dataGridConfiguration
+                  .headerGridLinesVisibility ==
               GridLinesVisibility.bottom &&
-          (isHeaderCell || isStackedHeaderCell);
+          (isHeaderCell || isStackedHeaderCell) ||
+      (dataGridConfiguration.gridLinesVisibility ==
+              GridLinesVisibility.bottom &&
+          isDataRow &&
+          dataCell.rowIndex !=
+              grid_helper.getStartBottomSummaryRowIndex(dataGridConfiguration) -
+                  1);
 
   final GridColumn firstVisibleColumn = dataGridConfiguration.columns
       .firstWhere((GridColumn column) => column.visible && column.width != 0.0);
