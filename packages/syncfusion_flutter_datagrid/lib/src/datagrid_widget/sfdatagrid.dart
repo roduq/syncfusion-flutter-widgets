@@ -412,6 +412,8 @@ class SfDataGrid extends StatefulWidget {
     Key? key,
     this.rowHeight = double.nan,
     this.headerRowHeight = double.nan,
+    this.gridLineHeaderColor,
+    this.gridLineHeaderStrokeWidth,
     this.defaultColumnWidth = double.nan,
     this.gridLinesVisibility = GridLinesVisibility.horizontal,
     this.headerGridLinesVisibility = GridLinesVisibility.horizontal,
@@ -508,6 +510,10 @@ class SfDataGrid extends StatefulWidget {
   ///
   /// Defaults to 56.0
   final double headerRowHeight;
+
+  final Color? gridLineHeaderColor;
+
+  final double? gridLineHeaderStrokeWidth;
 
   /// The collection of the [GridColumn].
   ///
@@ -1805,7 +1811,9 @@ class SfDataGridState extends State<SfDataGrid>
 
     if (canRefreshView) {
       _dataGridThemeHelper = DataGridThemeHelper(
-          _dataGridThemeData, _dataGridConfiguration.colorScheme);
+          _dataGridThemeData, _dataGridConfiguration.colorScheme,
+          setGridLineHeaderColor: widget.gridLineHeaderColor,
+          setGridLineHeaderStrokeWidth: widget.gridLineHeaderStrokeWidth);
       _dataGridConfiguration.dataGridThemeHelper = _dataGridThemeHelper;
       _updateDecoration();
       _container.refreshViewStyle();
@@ -4969,13 +4977,22 @@ class DataGridThemeHelper {
   /// To Do
 
   DataGridThemeHelper(
-      SfDataGridThemeData? dataGridThemeData, ColorScheme? colorScheme) {
+    SfDataGridThemeData? dataGridThemeData,
+    ColorScheme? colorScheme, {
+    Color? setGridLineHeaderColor,
+    double? setGridLineHeaderStrokeWidth,
+  }) {
     brightness = dataGridThemeData!.brightness ?? colorScheme!.brightness;
     headerColor =
         dataGridThemeData.headerColor ?? Colors.transparent.withOpacity(0.0001);
     gridLineColor = dataGridThemeData.gridLineColor ??
         colorScheme!.onSurface.withOpacity(0.12);
     gridLineStrokeWidth = dataGridThemeData.gridLineStrokeWidth ?? 1;
+
+    gridLineHeaderColor = setGridLineHeaderColor ?? gridLineColor;
+    gridLineHeaderStrokeWidth =
+        setGridLineHeaderStrokeWidth ?? gridLineStrokeWidth;
+
     frozenPaneElevation = dataGridThemeData.frozenPaneElevation ?? 5;
     frozenPaneLineWidth = dataGridThemeData.frozenPaneLineWidth ?? 2;
     selectionColor = dataGridThemeData.selectionColor ??
@@ -5051,6 +5068,13 @@ class DataGridThemeHelper {
   /// To do
 
   late double gridLineStrokeWidth;
+
+  /// To do
+  late Color gridLineHeaderColor;
+
+  /// To do
+
+  late double gridLineHeaderStrokeWidth;
 
   /// To do
 

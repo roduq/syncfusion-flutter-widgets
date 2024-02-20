@@ -2300,11 +2300,6 @@ class _AdvancedFilterPopupMenu extends StatelessWidget {
 
 BorderDirectional _getCellBorder(
     DataGridConfiguration dataGridConfiguration, DataCellBase dataCell) {
-  final Color borderColor =
-      dataGridConfiguration.dataGridThemeHelper!.gridLineColor;
-  final double borderWidth =
-      dataGridConfiguration.dataGridThemeHelper!.gridLineStrokeWidth;
-
   final int rowIndex = (dataCell.rowSpan > 0)
       ? dataCell.rowIndex - dataCell.rowSpan
       : dataCell.rowIndex;
@@ -2327,6 +2322,13 @@ BorderDirectional _getCellBorder(
       dataCell.dataRow!.rowType == RowType.captionSummaryCoveredRow;
   final bool isTableSummaryRow =
       dataCell.dataRow!.rowType == RowType.tableSummaryRow;
+
+  final Color borderColor = isDataRow
+      ? dataGridConfiguration.dataGridThemeHelper!.gridLineColor
+      : dataGridConfiguration.dataGridThemeHelper!.gridLineHeaderColor;
+  final double borderWidth = isDataRow
+      ? dataGridConfiguration.dataGridThemeHelper!.gridLineStrokeWidth
+      : dataGridConfiguration.dataGridThemeHelper!.gridLineHeaderStrokeWidth;
 
   // To skip bottom border for the top data row of the starting row of bottom table
   // summary rows and draw top border for the bottom summary start row instead.
@@ -2428,12 +2430,11 @@ BorderDirectional _getCellBorder(
                   .headerGridLinesVisibility ==
               GridLinesVisibility.bottom &&
           (isHeaderCell || isStackedHeaderCell) ||
-      (dataGridConfiguration.gridLinesVisibility ==
-              GridLinesVisibility.bottom &&
+      dataGridConfiguration.gridLinesVisibility == GridLinesVisibility.bottom &&
           isDataRow &&
           dataCell.rowIndex !=
               grid_helper.getStartBottomSummaryRowIndex(dataGridConfiguration) -
-                  1);
+                  1;
 
   final GridColumn firstVisibleColumn = dataGridConfiguration.columns
       .firstWhere((GridColumn column) => column.visible && column.width != 0.0);
@@ -2591,18 +2592,22 @@ BorderDirectional _getCellBorder(
 
   BorderSide getTopBorder() {
     if ((rowIndex == 0 &&
-            (canDrawHorizontalBorder || canDrawHeaderHorizontalBorder)) ||
-        canDrawTopFrozenBorder ||
-        canDrawStartBottomSummaryRowTopBorder ||
-        canDrawGridTopOuterBorder) {
+                (canDrawHorizontalBorder || canDrawHeaderHorizontalBorder)) ||
+            canDrawTopFrozenBorder ||
+            canDrawStartBottomSummaryRowTopBorder ||
+            canDrawGridTopOuterBorder
+        // ||canDrawTopBorder
+        ) {
       if (canDrawTopFrozenBorder &&
           !isStackedHeaderCell &&
           !isFrozenPaneElevationApplied) {
         return BorderSide(
             width: frozenPaneLineWidth, color: frozenPaneLineColor);
       } else if ((canDrawHorizontalBorder &&
-              canDrawStartBottomSummaryRowTopBorder) ||
-          canDrawGridTopOuterBorder) {
+                  canDrawStartBottomSummaryRowTopBorder) ||
+              canDrawGridTopOuterBorder
+          //  ||canDrawTopBorder
+          ) {
         return BorderSide(width: borderWidth, color: borderColor);
       } else {
         return BorderSide.none;
