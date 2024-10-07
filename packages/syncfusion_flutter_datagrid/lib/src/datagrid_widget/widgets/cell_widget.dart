@@ -2487,12 +2487,16 @@ BorderDirectional _getCellBorder(
   final bool canDrawGridHeaderRightOuterBorder =
       dataGridConfiguration.headerGridLinesVisibility !=
               GridLinesVisibility.none &&
+          dataGridConfiguration.headerGridLinesVisibility !=
+              GridLinesVisibility.bottom &&
           ((isHeaderRow && columnIndex == lastVisibleColumnIndex) ||
               isLastStackedHeaderCell);
 
   // To draw the right outer border for the DataGrid Rows.
   final bool canDrawGridRightOuterBorder =
       dataGridConfiguration.gridLinesVisibility != GridLinesVisibility.none &&
+          dataGridConfiguration.gridLinesVisibility !=
+              GridLinesVisibility.bottom &&
           (((isRowCell || isTableSummaryCell) &&
                   columnIndex == lastVisibleColumnIndex) ||
               isCaptionSummaryCoveredRow ||
