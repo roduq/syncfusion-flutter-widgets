@@ -86,7 +86,7 @@ abstract class SfSparkChartRenderObjectWidget extends LeafRenderObjectWidget {
   final SparkChartDataDetails? sparkChartDataDetails;
 
   /// Specfies the theme of the spark chart.
-  final SfChartThemeData? themeData;
+  final SfSparkChartThemeData? themeData;
 
   /// Specifies the series screen coordinate points.
   final List<Offset>? coordinatePoints;
@@ -119,7 +119,7 @@ abstract class RenderSparkChart extends RenderBox {
       Color? negativePointColor,
       SparkChartPlotBand? plotBand,
       SparkChartDataDetails? sparkChartDataDetails,
-      SfChartThemeData? themeData,
+      SfSparkChartThemeData? themeData,
       List<Offset>? coordinatePoints,
       List<SparkChartPoint>? dataPoints})
       : _data = data,
@@ -268,13 +268,13 @@ abstract class RenderSparkChart extends RenderBox {
   }
 
   /// Defines the spark chart theme.
-  SfChartThemeData? _themeData;
+  SfSparkChartThemeData? _themeData;
 
   /// Returns the spark chart theme.
-  SfChartThemeData? get themeData => _themeData;
+  SfSparkChartThemeData? get themeData => _themeData;
 
   /// Sets the spark chart theme.
-  set themeData(SfChartThemeData? value) {
+  set themeData(SfSparkChartThemeData? value) {
     if (_themeData != value) {
       _themeData = value;
       markNeedsPaint();
@@ -563,16 +563,18 @@ abstract class RenderSparkChart extends RenderBox {
   /// Method to calculate axis height.
   double? getAxisHeight() {
     final double value = axisCrossesAt!;
-    double? axisLineHeight =
-        areaSize!.height - ((areaSize!.height / diffY!) * (-minY!));
-    axisLineHeight = minY! < 0 && maxY! <= 0
+    final double areaHeight = areaSize!.height;
+    double? axisLineHeight = areaHeight - ((areaHeight / diffY!) * (-minY!));
+    axisLineHeight = minY! < value && maxY! <= value
         ? 0
-        : (minY! < 0 && maxY! > 0)
+        : (minY! < value && maxY! > value)
             ? axisHeight
-            : areaSize!.height;
+            : areaHeight;
     if (value >= minY! && value <= maxY!) {
-      axisLineHeight = areaSize!.height -
-          (areaSize!.height * ((value - minY!) / diffY!)).roundToDouble();
+      axisLineHeight = (minY! == maxY!)
+          ? 0
+          : areaHeight -
+              (areaHeight * ((value - minY!) / diffY!)).roundToDouble();
     }
     return axisLineHeight;
   }
@@ -634,7 +636,7 @@ abstract class RenderSparkChart extends RenderBox {
 
   /// Method to render axis line.
   void renderAxisline(Canvas canvas, Offset offset) {
-    if (axisLineWidth! > 0 && axisHeight != null) {
+    if (axisLineWidth! > 0 && axisHeight != null && !axisHeight!.isNaN) {
       final double x1 = offset.dx;
       final double y1 = offset.dy + axisHeight!;
       final double x2 = offset.dx + areaSize!.width;

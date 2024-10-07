@@ -18,37 +18,38 @@ import '../../radial_gauge/utils/radial_callback_args.dart';
 /// Represents the renderer of radial gauge marker pointer.
 class RenderMarkerPointer extends RenderBox {
   /// Creates a object for [RenderMarkerPointer].
-  RenderMarkerPointer(
-      {required double value,
-      required this.enableDragging,
-      this.onValueChanged,
-      this.onValueChangeStart,
-      this.onValueChangeEnd,
-      this.onValueChanging,
-      required MarkerType markerType,
-      Color? color,
-      required double markerWidth,
-      required double markerHeight,
-      required double borderWidth,
-      required double markerOffset,
-      String? text,
-      Color? borderColor,
-      required GaugeSizeUnit offsetUnit,
-      String? imageUrl,
-      MarkerPointerRenderer? markerPointerRenderer,
-      required GaugeTextStyle textStyle,
-      required BuildContext context,
-      Color? overlayColor,
-      double? overlayRadius,
-      double elevation = 0,
-      AnimationController? pointerAnimationController,
-      this.pointerInterval,
-      required this.animationType,
-      required this.enableAnimation,
-      required this.isRadialGaugeAnimationEnabled,
-      required ValueNotifier<int> repaintNotifier,
-      required SfGaugeThemeData gaugeThemeData})
-      : _value = value,
+  RenderMarkerPointer({
+    required double value,
+    required this.enableDragging,
+    this.onValueChanged,
+    this.onValueChangeStart,
+    this.onValueChangeEnd,
+    this.onValueChanging,
+    required MarkerType markerType,
+    Color? color,
+    required double markerWidth,
+    required double markerHeight,
+    required double borderWidth,
+    required double markerOffset,
+    String? text,
+    Color? borderColor,
+    required GaugeSizeUnit offsetUnit,
+    String? imageUrl,
+    MarkerPointerRenderer? markerPointerRenderer,
+    required GaugeTextStyle textStyle,
+    Color? overlayColor,
+    double? overlayRadius,
+    double elevation = 0,
+    AnimationController? pointerAnimationController,
+    this.pointerInterval,
+    required this.animationType,
+    required this.enableAnimation,
+    required this.isRadialGaugeAnimationEnabled,
+    required ValueNotifier<int> repaintNotifier,
+    required SfGaugeThemeData gaugeThemeData,
+    required ThemeData themeData,
+    required SfColorScheme colorScheme,
+  })  : _value = value,
         _markerType = markerType,
         _color = color,
         _markerWidth = markerWidth,
@@ -67,13 +68,13 @@ class RenderMarkerPointer extends RenderBox {
         _pointerAnimationController = pointerAnimationController,
         _repaintNotifier = repaintNotifier,
         _gaugeThemeData = gaugeThemeData,
-        _themeData = Theme.of(context),
-        _isDarkTheme = Theme.of(context).brightness == Brightness.dark;
+        _themeData = themeData,
+        _colorScheme = colorScheme;
 
   final double _margin = 15;
   dart_ui.Image? _image;
   late double _radian;
-  Size? _textSize;
+  late Size? _textSize;
   late double _totalOffset;
   late double _actualMarkerOffset;
   late double _angle;
@@ -88,8 +89,6 @@ class RenderMarkerPointer extends RenderBox {
   late double _centerXPoint;
   late double _centerYPoint;
   late Offset _axisCenter;
-  final bool _isDarkTheme;
-  final ThemeData _themeData;
 
   /// Marker pointer old value.
   double? oldValue;
@@ -206,6 +205,30 @@ class RenderMarkerPointer extends RenderBox {
       return;
     }
     _gaugeThemeData = value;
+    markNeedsPaint();
+  }
+
+  /// Gets the themeData assigned to [RenderRadialAxisWidget].
+  ThemeData get themeData => _themeData;
+  ThemeData _themeData;
+
+  /// Sets the themeData for [RenderRadialAxisWidget].
+  set themeData(ThemeData value) {
+    if (value == _themeData) {
+      return;
+    }
+    _themeData = value;
+    markNeedsPaint();
+  }
+
+  /// Gets the colors of SfColorScheme
+  SfColorScheme get colorScheme => _colorScheme;
+  SfColorScheme _colorScheme;
+  set colorScheme(SfColorScheme value) {
+    if (value == _colorScheme) {
+      return;
+    }
+    _colorScheme = value;
     markNeedsPaint();
   }
 
@@ -628,13 +651,13 @@ class RenderMarkerPointer extends RenderBox {
     final Paint paint = Paint()
       ..color = color ??
           gaugeThemeData.markerColor ??
-          _themeData.colorScheme.secondaryContainer.withOpacity(0.8)
+          colorScheme.secondaryContainer[205]!
       ..style = PaintingStyle.fill;
     const Color shadowColor = Colors.black;
 
     Paint? overlayPaint;
     if ((isHovered != null && isHovered!) &&
-        overlayColor != Colors.transparent) {
+        overlayColor != colorScheme.transparent) {
       overlayPaint = Paint()
         ..color = overlayColor ??
             color?.withOpacity(0.12) ??
@@ -722,9 +745,7 @@ class RenderMarkerPointer extends RenderBox {
       color: textStyle.color ??
           _gaugeThemeData.markerTextStyle?.color ??
           _gaugeThemeData.axisLabelColor ??
-          (_isDarkTheme
-              ? _themeData.colorScheme.onSurface
-              : _themeData.colorScheme.onSurface.withOpacity(0.72)),
+          colorScheme.onSurface[184],
       fontSize: textStyle.fontSize ?? _gaugeThemeData.markerTextStyle?.fontSize,
       fontFamily:
           textStyle.fontFamily ?? _gaugeThemeData.markerTextStyle?.fontFamily,

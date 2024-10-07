@@ -1,3 +1,15 @@
+## Unreleased
+
+**General**
+
+* The compatible version of our Flutter signaturepad widget has been updated to Flutter SDK 3.24.0.
+
+## [25.1.35] - 15/03/2024
+
+**General**
+
+* Provided th​e Material 3 themes support.
+
 ## [21.1.35] - 03/23/2023
 
 **Bugs**

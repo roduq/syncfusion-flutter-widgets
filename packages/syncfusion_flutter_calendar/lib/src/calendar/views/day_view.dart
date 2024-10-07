@@ -31,7 +31,8 @@ class TimeSlotWidget extends StatefulWidget {
       this.width,
       this.height,
       this.minDate,
-      this.maxDate);
+      this.maxDate,
+      {super.key});
 
   /// Holds the visible dates collection for current time slot view.
   final List<DateTime> visibleDates;
@@ -829,7 +830,7 @@ class _TimeSlotRenderObject extends CustomCalendarRenderObject {
     _linePainter.style = PaintingStyle.fill;
     final int count = specialRegionBounds.length;
     final TextStyle defaultTextStyle = TextStyle(
-        color: calendarTheme.brightness == Brightness.dark
+        color: themeData.brightness == Brightness.dark
             ? Colors.white54
             : Colors.black45);
     for (int i = 0; i < count; i++) {

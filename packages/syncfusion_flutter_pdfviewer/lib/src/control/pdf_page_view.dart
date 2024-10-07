@@ -1,21 +1,23 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:async/async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:syncfusion_flutter_core/theme.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
+import 'package:syncfusion_pdfviewer_platform_interface/pdfviewer_platform_interface.dart';
+
 import '../../pdfviewer.dart';
 import '../annotation/annotation_container.dart';
 import '../common/mobile_helper.dart'
     if (dart.library.html) 'package:syncfusion_flutter_pdfviewer/src/common/web_helper.dart'
     as helper;
 import '../common/pdfviewer_helper.dart';
-import '../form_fields/pdf_checkbox.dart';
-import '../form_fields/pdf_combo_box.dart';
-import '../form_fields/pdf_form_field.dart';
-import '../form_fields/pdf_list_box.dart';
-import '../form_fields/pdf_radio_button.dart';
-import '../form_fields/pdf_signature.dart';
-import '../form_fields/pdf_text_box.dart';
+import '../form_fields/form_field_container.dart';
+import '../theme/theme.dart';
 import 'pdf_scrollable.dart';
 import 'pdfviewer_canvas.dart';
 import 'single_page_view.dart';
@@ -25,10 +27,10 @@ class PdfPageView extends StatefulWidget {
   /// Constructs PdfPageView instance with the given parameters.
   const PdfPageView(
     Key key,
-    this.imageStream,
     this.viewportGlobalRect,
     this.parentViewport,
     this.interactionMode,
+    this.documentID,
     this.width,
     this.height,
     this.pageSpacing,
@@ -61,8 +63,6 @@ class PdfPageView extends StatefulWidget {
     this.canShowHyperlinkDialog,
     this.enableHyperlinkNavigation,
     this.isAndroidTV,
-    this.startPageIndex,
-    this.endPageIndex,
     this.canShowPageLoadingIndicator,
     this.canShowSignaturePadDialog,
     this.onTap,
@@ -70,10 +70,11 @@ class PdfPageView extends StatefulWidget {
     this.annotations,
     this.selectedAnnotation,
     this.onAnnotationSelectionChanged,
+    this.onStickyNoteDoubleTapped,
   ) : super(key: key);
 
-  /// Image stream
-  final Uint8List? imageStream;
+  /// Document ID of current pdf
+  final String documentID;
 
   /// Width of page
   final double width;
@@ -180,12 +181,6 @@ class PdfPageView extends StatefulWidget {
   /// Returns true when the SfPdfViewer is deployed in Android TV.
   final bool isAndroidTV;
 
-  /// Initial page index rendered in the viewport.
-  final int startPageIndex;
-
-  /// Last page index rendered in the viewport.
-  final int endPageIndex;
-
   /// If true, the page loading indicator is enabled.
   final bool canShowPageLoadingIndicator;
 
@@ -205,6 +200,9 @@ class PdfPageView extends StatefulWidget {
   /// Called when the user taps on the annotation.
   final ValueChanged<Annotation?>? onAnnotationSelectionChanged;
 
+  /// Called when the user double taps on the sticky note annotation.
+  final ValueChanged<StickyNoteAnnotation>? onStickyNoteDoubleTapped;
+
   /// Called when the user taps on the page.
   final Function(Offset, int) onTap;
 
@@ -217,10 +215,14 @@ class PdfPageView extends StatefulWidget {
 /// State for [PdfPageView]
 class PdfPageViewState extends State<PdfPageView> {
   SfPdfViewerThemeData? _pdfViewerThemeData;
+  SfPdfViewerThemeData? _effectiveThemeData;
   final GlobalKey _canvasKey = GlobalKey();
   int _lastTap = DateTime.now().millisecondsSinceEpoch;
   int _consecutiveTaps = 1;
   final double _jumpOffset = 10.0;
+
+  int _imageWidth = 0;
+  int _imageHeight = 0;
 
   /// Mouse cursor for mouse region widget
   SystemMouseCursor _cursor = SystemMouseCursors.basic;
@@ -231,18 +233,31 @@ class PdfPageViewState extends State<PdfPageView> {
   /// CanvasRenderBox getter for accessing canvas properties.
   CanvasRenderBox? get canvasRenderBox =>
       _canvasKey.currentContext?.findRenderObject() != null
-          ?
-          // ignore: avoid_as
-          (_canvasKey.currentContext?.findRenderObject())! as CanvasRenderBox
+          ? (_canvasKey.currentContext?.findRenderObject())! as CanvasRenderBox
           : null;
 
   /// Height percentage of a page
   double _heightPercentage = 1;
+  int _quarterTurns = 0;
+  bool _isRotatedTo90or270 = false;
+  late Size _originalPageSize;
+  double _previousImageFactor = -1.0;
+  bool _isTile = false;
 
-  /// Form field widgets
-  final List<Widget> _formFields = <Widget>[];
+  /// Form fields in the page
+  late List<PdfFormField> _formFields;
 
   late PdfInteractionMode _interactionMode;
+
+  RawImage? _pdfPage;
+  RawImage? _tileImage;
+  CancelableOperation<Uint8List?>? _tileImageOperation;
+  CancelableOperation<Uint8List?>? _pageImageOperation;
+  Timer? _pageTimer;
+  TileImage? _tileImageCache;
+  double _dpr = 1.0;
+  int _numberOfActivePointers = 0;
+  bool _isZooming = false;
 
   @override
   void initState() {
@@ -252,12 +267,19 @@ class PdfPageViewState extends State<PdfPageView> {
         helper.hasPrimaryFocus = focusNode.hasFocus;
       });
     }
+    _formFields = widget.formFields
+        .where((formField) => formField.pageNumber == widget.pageIndex + 1)
+        .toList();
     super.initState();
   }
 
   @override
   void didChangeDependencies() {
+    _dpr = MediaQuery.devicePixelRatioOf(context);
     _pdfViewerThemeData = SfPdfViewerTheme.of(context);
+    _effectiveThemeData = Theme.of(context).useMaterial3
+        ? SfPdfViewerThemeDataM3(context)
+        : SfPdfViewerThemeDataM2(context);
     super.didChangeDependencies();
   }
 
@@ -265,19 +287,16 @@ class PdfPageViewState extends State<PdfPageView> {
   void dispose() {
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
+    clearPageImage(dispose: true);
     focusNode.dispose();
     _pdfViewerThemeData = null;
+    _effectiveThemeData = null;
     _formFields.clear();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    _formFields.clear();
-    if (!kIsDesktop) {
-      PaintingBinding.instance.imageCache.clear();
-      PaintingBinding.instance.imageCache.clearLiveImages();
-    }
     final double pageSpacing =
         widget.pageIndex == widget.pdfViewerController.pageCount - 1
             ? 0.0
@@ -292,18 +311,13 @@ class PdfPageViewState extends State<PdfPageView> {
                 !widget.isSinglePageView
             ? pageSpacing
             : 0.0;
-    if (widget.imageStream != null) {
-      _buildFormFields();
-      final PdfPageRotateAngle rotatedAngle =
-          widget.pdfDocument!.pages[widget.pageIndex].rotation;
-      final Widget image = Image.memory(
-        widget.imageStream!,
-        width: widget.width,
-        height: widget.height,
-        gaplessPlayback: true,
-        fit: BoxFit.fitWidth,
-        semanticLabel: widget.semanticLabel,
-      );
+    if (_pdfPage != null) {
+      _calculateHeightPercentage();
+      if (!kIsDesktop) {
+        PaintingBinding.instance.imageCache.clear();
+        PaintingBinding.instance.imageCache.clearLiveImages();
+      }
+
       final Widget pdfPage = Container(
         height: widget.height + heightSpacing,
         width: widget.width + widthSpacing,
@@ -311,10 +325,38 @@ class PdfPageViewState extends State<PdfPageView> {
         alignment: Alignment.topCenter,
         child: widget.scrollDirection == PdfScrollDirection.vertical
             ? Column(children: <Widget>[
-                image,
+                Stack(
+                  children: <Widget>[
+                    SizedBox(
+                      width: widget.width,
+                      height: widget.height,
+                      child: Semantics(
+                        label: widget.semanticLabel,
+                        child: _pdfPage,
+                      ),
+                    ),
+                    if (_tileImageCache != null && _tileImage != null)
+                      Positioned(
+                        top: _tileImageCache!.visibleRect.top /
+                            _heightPercentage,
+                        left: _tileImageCache!.visibleRect.left /
+                            _heightPercentage,
+                        width: _tileImageCache!.visibleRect.width /
+                            _heightPercentage,
+                        height: _tileImageCache!.visibleRect.height /
+                            _heightPercentage,
+                        child: SizedBox(
+                          width: _tileImageCache!.imageSize.width,
+                          height: _tileImageCache!.imageSize.height,
+                          child: _tileImage,
+                        ),
+                      ),
+                  ],
+                ),
                 Container(
                   height: widget.isSinglePageView ? 0.0 : pageSpacing,
                   color: _pdfViewerThemeData!.backgroundColor ??
+                      _effectiveThemeData!.backgroundColor ??
                       (Theme.of(context).colorScheme.brightness ==
                               Brightness.light
                           ? const Color(0xFFD6D6D6)
@@ -322,10 +364,35 @@ class PdfPageViewState extends State<PdfPageView> {
                 )
               ])
             : Row(children: <Widget>[
-                image,
+                Stack(
+                  children: <Widget>[
+                    SizedBox(
+                      width: widget.width,
+                      height: widget.height,
+                      child: _pdfPage,
+                    ),
+                    if (_tileImageCache != null && _tileImage != null)
+                      Positioned(
+                        top: _tileImageCache!.visibleRect.top /
+                            _heightPercentage,
+                        left: _tileImageCache!.visibleRect.left /
+                            _heightPercentage,
+                        width: _tileImageCache!.visibleRect.width /
+                            _heightPercentage,
+                        height: _tileImageCache!.visibleRect.height /
+                            _heightPercentage,
+                        child: SizedBox(
+                          width: _tileImageCache!.imageSize.width,
+                          height: _tileImageCache!.imageSize.height,
+                          child: _tileImage,
+                        ),
+                      ),
+                  ],
+                ),
                 Container(
                   width: widget.isSinglePageView ? 0.0 : pageSpacing,
                   color: _pdfViewerThemeData!.backgroundColor ??
+                      _effectiveThemeData!.backgroundColor ??
                       (Theme.of(context).colorScheme.brightness ==
                               Brightness.light
                           ? const Color(0xFFD6D6D6)
@@ -333,23 +400,6 @@ class PdfPageViewState extends State<PdfPageView> {
                 )
               ]),
       );
-      int quarterTurns = 0;
-      if (rotatedAngle == PdfPageRotateAngle.rotateAngle90) {
-        quarterTurns = 1;
-      } else if (rotatedAngle == PdfPageRotateAngle.rotateAngle180) {
-        quarterTurns = 2;
-      } else if (rotatedAngle == PdfPageRotateAngle.rotateAngle270) {
-        quarterTurns = 3;
-      }
-      final bool isRotatedTo90or270 =
-          rotatedAngle == PdfPageRotateAngle.rotateAngle90 ||
-              rotatedAngle == PdfPageRotateAngle.rotateAngle270;
-      final Size originalPageSize =
-          widget.pdfDocument!.pages[widget.pageIndex].size;
-      _heightPercentage = (isRotatedTo90or270
-              ? originalPageSize.width
-              : originalPageSize.height) /
-          widget.pdfPages[widget.pageIndex + 1]!.pageSize.height;
 
       final PdfAnnotationMode annotationMode =
           widget.pdfViewerController.annotationMode;
@@ -362,13 +412,13 @@ class PdfPageViewState extends State<PdfPageView> {
           : widget.interactionMode;
 
       final Widget canvasContainer = Container(
-          height: isRotatedTo90or270 ? widget.width : widget.height,
-          width: isRotatedTo90or270 ? widget.height : widget.width,
+          height: _isRotatedTo90or270 ? widget.width : widget.height,
+          width: _isRotatedTo90or270 ? widget.height : widget.width,
           alignment: Alignment.topCenter,
           child: PdfViewerCanvas(
             _canvasKey,
-            isRotatedTo90or270 ? widget.width : widget.height,
-            isRotatedTo90or270 ? widget.height : widget.width,
+            _isRotatedTo90or270 ? widget.width : widget.height,
+            _isRotatedTo90or270 ? widget.height : widget.width,
             widget.pdfDocument,
             widget.pageIndex,
             widget.pdfPages,
@@ -395,11 +445,9 @@ class PdfPageViewState extends State<PdfPageView> {
             widget.enableHyperlinkNavigation,
             widget.onAnnotationSelectionChanged,
           ));
-      final Widget canvas = (kIsDesktop &&
-              !widget.isMobileWebView &&
-              canvasRenderBox != null)
+      final Widget canvas = (kIsDesktop && !widget.isMobileWebView)
           ? RotatedBox(
-              quarterTurns: quarterTurns,
+              quarterTurns: _quarterTurns,
               child: Listener(
                 onPointerSignal: (PointerSignalEvent details) {
                   if (widget.isSinglePageView &&
@@ -410,9 +458,10 @@ class PdfPageViewState extends State<PdfPageView> {
                                 ? -_jumpOffset
                                 : _jumpOffset));
                   }
-                  canvasRenderBox!.updateContextMenuPosition();
+                  canvasRenderBox?.updateContextMenuPosition();
                 },
                 onPointerDown: (PointerDownEvent details) {
+                  _numberOfActivePointers++;
                   widget.onPdfPagePointerDown(details);
                   if (kIsDesktop && !widget.isMobileWebView) {
                     final int now = DateTime.now().millisecondsSinceEpoch;
@@ -421,12 +470,12 @@ class PdfPageViewState extends State<PdfPageView> {
                       if (_consecutiveTaps == 2 &&
                           details.buttons != kSecondaryButton) {
                         focusNode.requestFocus();
-                        canvasRenderBox!.handleDoubleTapDown(details);
+                        canvasRenderBox?.handleDoubleTapDown(details);
                       }
                       if (_consecutiveTaps == 3 &&
                           details.buttons != kSecondaryButton) {
                         focusNode.requestFocus();
-                        canvasRenderBox!.handleTripleTapDown(details);
+                        canvasRenderBox?.handleTripleTapDown(details);
                       }
                     } else {
                       _consecutiveTaps = 1;
@@ -435,6 +484,14 @@ class PdfPageViewState extends State<PdfPageView> {
                   }
                 },
                 onPointerMove: (PointerMoveEvent details) {
+                  if (_numberOfActivePointers > 1 &&
+                      details.delta != Offset.zero &&
+                      !_isZooming &&
+                      mounted) {
+                    setState(() {
+                      _isZooming = true;
+                    });
+                  }
                   focusNode.requestFocus();
                   widget.onPdfPagePointerMove(details);
                   if (_interactionMode == PdfInteractionMode.pan) {
@@ -442,6 +499,13 @@ class PdfPageViewState extends State<PdfPageView> {
                   }
                 },
                 onPointerUp: (PointerUpEvent details) {
+                  _numberOfActivePointers--;
+                  if (_numberOfActivePointers <= 1 && mounted) {
+                    setState(() {
+                      _isZooming = false;
+                    });
+                  }
+
                   widget.onPdfPagePointerUp(details);
                   _onPageTapped(details.localPosition);
                   if (_interactionMode == PdfInteractionMode.pan) {
@@ -467,12 +531,14 @@ class PdfPageViewState extends State<PdfPageView> {
                     }
                   }
                 },
-                child: RawKeyboardListener(
+                child: KeyboardListener(
                   focusNode: focusNode,
-                  onKey: (RawKeyEvent event) {
-                    final bool isPrimaryKeyPressed =
-                        kIsMacOS ? event.isMetaPressed : event.isControlPressed;
-                    if ((canvasRenderBox!
+                  onKeyEvent: (KeyEvent event) {
+                    final bool isPrimaryKeyPressed = kIsMacOS
+                        ? HardwareKeyboard.instance.isMetaPressed
+                        : HardwareKeyboard.instance.isControlPressed;
+                    if (canvasRenderBox != null &&
+                        (canvasRenderBox!
                                 .getSelectionDetails()
                                 .mouseSelectionEnabled ||
                             canvasRenderBox!
@@ -492,7 +558,7 @@ class PdfPageViewState extends State<PdfPageView> {
                     }
                     if (isPrimaryKeyPressed &&
                         event.logicalKey == LogicalKeyboardKey.minus) {
-                      if (event is RawKeyDownEvent) {
+                      if (event is KeyDownEvent) {
                         double zoomLevel = widget.pdfViewerController.zoomLevel;
                         if (zoomLevel > 1) {
                           zoomLevel = zoomLevel - 0.5;
@@ -502,13 +568,13 @@ class PdfPageViewState extends State<PdfPageView> {
                     }
                     if (isPrimaryKeyPressed &&
                         event.logicalKey == LogicalKeyboardKey.equal) {
-                      if (event is RawKeyDownEvent) {
+                      if (event is KeyDownEvent) {
                         double zoomLevel = widget.pdfViewerController.zoomLevel;
                         zoomLevel = zoomLevel + 0.5;
                         widget.pdfViewerController.zoomLevel = zoomLevel;
                       }
                     }
-                    if (event is RawKeyDownEvent) {
+                    if (event is KeyDownEvent) {
                       if (event.logicalKey == LogicalKeyboardKey.home ||
                           (kIsMacOS &&
                               event.logicalKey == LogicalKeyboardKey.fn &&
@@ -546,10 +612,10 @@ class PdfPageViewState extends State<PdfPageView> {
                       }
                     }
                     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                      canvasRenderBox!.scroll(true, false);
+                      canvasRenderBox?.scroll(true, false);
                     }
                     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-                      canvasRenderBox!.scroll(false, false);
+                      canvasRenderBox?.scroll(false, false);
                     }
                   },
                   child: MouseRegion(
@@ -571,7 +637,7 @@ class PdfPageViewState extends State<PdfPageView> {
                             if (isTOC) {
                               _cursor = SystemMouseCursors.click;
                             } else if (isText && !isTOC && annotation == null) {
-                              if (isRotatedTo90or270) {
+                              if (_isRotatedTo90or270) {
                                 _cursor = SystemMouseCursors.verticalText;
                               } else {
                                 _cursor = SystemMouseCursors.text;
@@ -597,24 +663,38 @@ class PdfPageViewState extends State<PdfPageView> {
               ),
             )
           : RotatedBox(
-              quarterTurns: quarterTurns,
+              quarterTurns: _quarterTurns,
               child: Listener(
                 onPointerDown: (PointerDownEvent details) {
+                  _numberOfActivePointers++;
                   widget.onPdfPagePointerDown(details);
                 },
                 onPointerMove: (PointerMoveEvent details) {
+                  if (_numberOfActivePointers > 1 &&
+                      details.delta != Offset.zero &&
+                      !_isZooming &&
+                      mounted) {
+                    setState(() {
+                      _isZooming = true;
+                    });
+                  }
                   widget.onPdfPagePointerMove(details);
                 },
                 onPointerUp: (PointerUpEvent details) {
+                  _numberOfActivePointers--;
+                  if (_numberOfActivePointers <= 1 && mounted) {
+                    setState(() {
+                      _isZooming = false;
+                    });
+                  }
                   widget.onPdfPagePointerUp(details);
                   _onPageTapped(details.localPosition);
                 },
                 child: widget.isAndroidTV
-                    ? RawKeyboardListener(
+                    ? KeyboardListener(
                         focusNode: focusNode,
-                        onKey: (RawKeyEvent event) {
-                          if (event.runtimeType.toString() ==
-                              'RawKeyDownEvent') {
+                        onKeyEvent: (KeyEvent event) {
+                          if (event is KeyDownEvent) {
                             if (event.logicalKey ==
                                 LogicalKeyboardKey.arrowRight) {
                               widget.pdfViewerController.nextPage();
@@ -624,11 +704,11 @@ class PdfPageViewState extends State<PdfPageView> {
                             }
                           }
                           if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                            canvasRenderBox!.scroll(true, false);
+                            canvasRenderBox?.scroll(true, false);
                           }
                           if (event.logicalKey ==
                               LogicalKeyboardKey.arrowDown) {
-                            canvasRenderBox!.scroll(false, false);
+                            canvasRenderBox?.scroll(false, false);
                           }
                         },
                         child: canvasContainer)
@@ -638,20 +718,26 @@ class PdfPageViewState extends State<PdfPageView> {
       Widget? formFieldContainer;
       if (_formFields.isNotEmpty) {
         formFieldContainer = RotatedBox(
-          quarterTurns: quarterTurns,
+          quarterTurns: _quarterTurns,
           child: SizedBox(
-            height: isRotatedTo90or270 ? widget.width : widget.height,
-            width: isRotatedTo90or270 ? widget.height : widget.width,
-            child: Stack(children: _formFields),
+            height: _isRotatedTo90or270 ? widget.width : widget.height,
+            width: _isRotatedTo90or270 ? widget.height : widget.width,
+            child: FormFieldContainer(
+              formFields: _formFields,
+              onTap: _onPageTapped,
+              heightPercentage: _heightPercentage,
+              pdfViewerController: widget.pdfViewerController,
+              canShowSignaturePadDialog: widget.canShowSignaturePadDialog,
+            ),
           ),
         );
       }
 
       final Widget annotationContainer = RotatedBox(
-        quarterTurns: quarterTurns,
+        quarterTurns: _quarterTurns,
         child: Container(
-          height: isRotatedTo90or270 ? widget.width : widget.height,
-          width: isRotatedTo90or270 ? widget.height : widget.width,
+          height: _isRotatedTo90or270 ? widget.width : widget.height,
+          width: _isRotatedTo90or270 ? widget.height : widget.width,
           alignment: Alignment.topCenter,
           child: AnnotationContainer(
             annotations: widget.annotations.where((Annotation annotation) =>
@@ -659,8 +745,17 @@ class PdfPageViewState extends State<PdfPageView> {
             annotationSettings: widget.pdfViewerController.annotationSettings,
             selectedAnnotation: widget.selectedAnnotation,
             onAnnotationSelectionChanged: widget.onAnnotationSelectionChanged,
+            isZooming: _isZooming,
             heightPercentage: _heightPercentage,
+            zoomLevel: widget.pdfViewerController.zoomLevel,
             pageNumber: widget.pageIndex + 1,
+            pageSize: _originalPageSize,
+            onStickyNoteDoubleTapped: (Annotation annotation) {
+              if (annotation is StickyNoteAnnotation) {
+                widget.onStickyNoteDoubleTapped?.call(annotation);
+              }
+            },
+            onTap: _onPageTapped,
           ),
         ),
       );
@@ -671,49 +766,132 @@ class PdfPageViewState extends State<PdfPageView> {
         if (formFieldContainer != null) formFieldContainer,
         annotationContainer,
       ]);
+    }
+    bool isVisible;
+    if (widget.pdfViewerController.pageNumber == widget.pageIndex + 1 ||
+        widget.pdfViewerController.pageNumber == widget.pageIndex ||
+        widget.pdfViewerController.pageNumber == widget.pageIndex + 2) {
+      isVisible = true;
     } else {
-      bool isVisible;
-      if (widget.pageIndex >= widget.startPageIndex - 1 &&
-          widget.pageIndex <= widget.endPageIndex - 1) {
-        isVisible = true;
-      } else {
-        isVisible = false;
-      }
-      if (!widget.canShowPageLoadingIndicator) {
-        isVisible = widget.canShowPageLoadingIndicator;
-      }
-      final BorderSide borderSide = BorderSide(
-          width: widget.isSinglePageView ? pageSpacing / 2 : pageSpacing,
-          color: _pdfViewerThemeData!.backgroundColor ??
-              (Theme.of(context).colorScheme.brightness == Brightness.light
-                  ? const Color(0xFFD6D6D6)
-                  : const Color(0xFF303030)));
-      final Widget child = Container(
-        height: widget.height + heightSpacing,
-        width: widget.width + widthSpacing,
-        color: Colors.white,
-        foregroundDecoration: BoxDecoration(
-          border: widget.isSinglePageView
-              ? Border(left: borderSide, right: borderSide)
-              : widget.scrollDirection == PdfScrollDirection.horizontal
-                  ? Border(right: borderSide)
-                  : Border(bottom: borderSide),
-        ),
-        child: Center(
-          child: Visibility(
-            visible: isVisible,
-            child: CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(
-                  _pdfViewerThemeData!.progressBarColor ??
-                      (Theme.of(context).colorScheme.primary)),
-              backgroundColor: _pdfViewerThemeData!.progressBarColor == null
-                  ? (Theme.of(context).colorScheme.primary.withOpacity(0.2))
-                  : _pdfViewerThemeData!.progressBarColor!.withOpacity(0.2),
-            ),
+      isVisible = false;
+    }
+    if (!widget.canShowPageLoadingIndicator) {
+      isVisible = widget.canShowPageLoadingIndicator;
+    }
+    final BorderSide borderSide = BorderSide(
+        width: widget.isSinglePageView ? pageSpacing / 2 : pageSpacing,
+        color: _pdfViewerThemeData!.backgroundColor ??
+            _effectiveThemeData!.backgroundColor ??
+            (Theme.of(context).colorScheme.brightness == Brightness.light
+                ? const Color(0xFFD6D6D6)
+                : const Color(0xFF303030)));
+    final Widget child = Container(
+      height: widget.height + heightSpacing,
+      width: widget.width + widthSpacing,
+      color: Colors.white,
+      foregroundDecoration: BoxDecoration(
+        border: widget.isSinglePageView
+            ? Border(left: borderSide, right: borderSide)
+            : widget.scrollDirection == PdfScrollDirection.horizontal
+                ? Border(right: borderSide)
+                : Border(bottom: borderSide),
+      ),
+      child: Center(
+        child: Visibility(
+          visible: isVisible,
+          child: CircularProgressIndicator(
+            valueColor: AlwaysStoppedAnimation<Color>(
+                _pdfViewerThemeData!.progressBarColor ??
+                    _effectiveThemeData!.progressBarColor ??
+                    (Theme.of(context).colorScheme.primary)),
+            backgroundColor: _pdfViewerThemeData!.progressBarColor != null
+                ? _pdfViewerThemeData!.progressBarColor!.withOpacity(0.2)
+                : _effectiveThemeData!.progressBarColor != null
+                    ? _effectiveThemeData!.progressBarColor!.withOpacity(0.2)
+                    : (Theme.of(context).colorScheme.primary.withOpacity(0.2)),
           ),
         ),
-      );
-      return child;
+      ),
+    );
+    return child;
+  }
+
+  void _calculateHeightPercentage() {
+    final PdfPageRotateAngle rotatedAngle =
+        widget.pdfDocument!.pages[widget.pageIndex].rotation;
+    _quarterTurns = 0;
+    if (rotatedAngle == PdfPageRotateAngle.rotateAngle90) {
+      _quarterTurns = 1;
+    } else if (rotatedAngle == PdfPageRotateAngle.rotateAngle180) {
+      _quarterTurns = 2;
+    } else if (rotatedAngle == PdfPageRotateAngle.rotateAngle270) {
+      _quarterTurns = 3;
+    }
+    _isRotatedTo90or270 = rotatedAngle == PdfPageRotateAngle.rotateAngle90 ||
+        rotatedAngle == PdfPageRotateAngle.rotateAngle270;
+    _originalPageSize = widget.pdfDocument!.pages[widget.pageIndex].size;
+    _heightPercentage = (_isRotatedTo90or270
+            ? _originalPageSize.width
+            : _originalPageSize.height) /
+        widget.pdfPages[widget.pageIndex + 1]!.pageSize.height;
+  }
+
+  Future<void> _getImage(Size viewportSize, double zoomLevel) async {
+    _calculateHeightPercentage();
+    final Size originalPageSize =
+        widget.pdfDocument!.pages[widget.pageIndex].size;
+    final double ratio = 1 / _heightPercentage;
+    final double imageFactor = ratio * widget.pdfViewerController.zoomLevel;
+    if (widget.pdfDocument != null && _previousImageFactor != imageFactor) {
+      _previousImageFactor = imageFactor;
+      if (ratio < 0.5 ||
+          zoomLevel > 1.75 ||
+          (!kIsDesktop && imageFactor > 2) ||
+          (kIsDesktop && imageFactor > 4)) {
+        _isTile = true;
+        if (_pdfPage != null) {
+          return;
+        }
+        _imageWidth = originalPageSize.width.toInt();
+        _imageHeight = originalPageSize.height.toInt();
+      } else {
+        _tileImageCache = null;
+        _isTile = false;
+        _imageWidth = (widget.width * zoomLevel * _dpr).toInt();
+        _imageHeight = (widget.height * zoomLevel * _dpr).toInt();
+      }
+
+      try {
+        _pageImageOperation = CancelableOperation<Uint8List?>.fromFuture(
+            PdfViewerPlatform.instance.getPage(widget.pageIndex + 1,
+                _imageWidth, _imageHeight, widget.documentID));
+        await _pageImageOperation?.value.then((Uint8List? pageImage) {
+          if (pageImage != null) {
+            _createImage(pageImage, _imageWidth, _imageHeight)
+                .then((ui.Image image) {
+              if (mounted) {
+                setState(() {
+                  _pdfPage = RawImage(
+                    image: image,
+                    fit: BoxFit.fill,
+                  );
+                });
+              }
+            });
+          }
+        });
+      } catch (_) {
+      } finally {
+        _pageImageOperation?.cancel();
+        _pageImageOperation = null;
+      }
+    }
+  }
+
+  /// Method to rebuild the widget
+  void rebuild() {
+    if (mounted) {
+      setState(() {});
     }
   }
 
@@ -745,86 +923,188 @@ class PdfPageViewState extends State<PdfPageView> {
     }
   }
 
-  void _buildFormFields() {
-    if (widget.formFields.isNotEmpty) {
-      for (final PdfFormField formField in widget.formFields) {
-        final PdfFormFieldHelper helper =
-            PdfFormFieldHelper.getHelper(formField);
-        if (helper.pageIndex == widget.pageIndex) {
-          helper.onChanged = () {
-            setState(() {});
-          };
-          switch (formField.runtimeType) {
-            case PdfTextFormField:
-              _formFields.add(
-                (helper as PdfTextFormFieldHelper).build(
-                  context,
-                  _heightPercentage,
-                  onTap: _onPageTapped,
-                ),
-              );
-              break;
-            case PdfCheckboxFormField:
-              _formFields.add(
-                (helper as PdfCheckboxFormFieldHelper).build(
-                  context,
-                  _heightPercentage,
-                  onTap: _onPageTapped,
-                ),
-              );
-              break;
-            case PdfComboBoxFormField:
-              _formFields.add(
-                (helper as PdfComboBoxFormFieldHelper).build(
-                  context,
-                  _heightPercentage,
-                  onTap: _onPageTapped,
-                ),
-              );
-              break;
-            case PdfRadioFormField:
-              _formFields.addAll(
-                (helper as PdfRadioFormFieldHelper).build(
-                  context,
-                  _heightPercentage,
-                  onTap: _onPageTapped,
-                ),
-              );
-              break;
-            case PdfListBoxFormField:
-              _formFields.add(
-                (helper as PdfListBoxFormFieldHelper).build(
-                  context,
-                  _heightPercentage,
-                  onTap: _onPageTapped,
-                ),
-              );
-              break;
-            case PdfSignatureFormField:
-              if (helper is PdfSignatureFormFieldHelper) {
-                helper.pdfViewerController = widget.pdfViewerController;
-                helper.canShowSignaturePadDialog =
-                    widget.canShowSignaturePadDialog;
-                _formFields.add(
-                  helper.build(
-                    context,
-                    _heightPercentage,
-                    onTap: _onPageTapped,
-                  ),
-                );
-              }
-              break;
-          }
-        }
-      }
-    }
+  /// Create image from the given raw pixels
+  Future<ui.Image> _createImage(Uint8List pixels, int width, int height) {
+    final Completer<ui.Image> comp = Completer<ui.Image>();
+    ui.decodeImageFromPixels(pixels, width, height, ui.PixelFormat.rgba8888,
+        (ui.Image image) => comp.complete(image));
+
+    return comp.future;
   }
 
   void _onPageTapped(Offset position) {
     // Tranform the page coordinates from calculated page size to original page size.
     final double x = position.dx * _heightPercentage;
     final double y = position.dy * _heightPercentage;
-    widget.onTap(Offset(x, y), widget.pageIndex);
+    final Offset pagePosition = Offset(x, y);
+    widget.onTap(pagePosition, widget.pageIndex);
+  }
+
+  /// Get the tile image
+  Future<void> getTileImage(TransformationController transformationController,
+      Size viewportSize, double zoomLevel) async {
+    _getImage(viewportSize, zoomLevel);
+    if (!_isTile) {
+      return;
+    }
+    final Offset offset =
+        transformationController.toScene(Offset.zero) * zoomLevel;
+    final double x = offset.dx * _heightPercentage;
+    final double y = offset.dy * _heightPercentage;
+
+    final Rect viewportRect = Rect.fromLTWH(
+        x,
+        y,
+        viewportSize.width * _heightPercentage,
+        viewportSize.height * _heightPercentage);
+
+    Rect pageBounds = Rect.zero;
+    if (!widget.isSinglePageView) {
+      if (widget.scrollDirection == PdfScrollDirection.vertical) {
+        pageBounds = Rect.fromLTWH(
+            0,
+            widget.pdfPages[widget.pageIndex + 1]!.pageOffset *
+                zoomLevel *
+                _heightPercentage,
+            widget.width * zoomLevel * _heightPercentage,
+            widget.height * zoomLevel * _heightPercentage);
+      } else {
+        pageBounds = Rect.fromLTWH(
+            widget.pdfPages[widget.pageIndex + 1]!.pageOffset *
+                zoomLevel *
+                _heightPercentage,
+            0,
+            widget.width * zoomLevel * _heightPercentage,
+            widget.height * zoomLevel * _heightPercentage);
+      }
+    } else {
+      final double pageY = (viewportSize.height - widget.height).abs() / 2;
+      pageBounds = Rect.fromLTWH(
+          0,
+          pageY * zoomLevel * _heightPercentage,
+          widget.width * zoomLevel * _heightPercentage,
+          widget.height * zoomLevel * _heightPercentage);
+    }
+
+    Rect exposed = pageBounds.intersect(viewportRect);
+    if (!exposed.isEmpty) {
+      if (!widget.isSinglePageView) {
+        if (widget.scrollDirection == PdfScrollDirection.vertical) {
+          exposed = exposed.translate(
+              0,
+              -(widget.pdfPages[widget.pageIndex + 1]!.pageOffset *
+                  zoomLevel *
+                  _heightPercentage));
+        } else {
+          exposed = exposed.translate(
+              -(widget.pdfPages[widget.pageIndex + 1]!.pageOffset *
+                  zoomLevel *
+                  _heightPercentage),
+              0);
+        }
+      } else {
+        final double verticalGreyAreaSize =
+            (widget.height - viewportSize.height).abs() / 2;
+        final double horizontalGreyAreaSize =
+            MediaQuery.of(context).orientation == Orientation.portrait
+                ? (widget.width - viewportSize.width).abs() / 2
+                : 0;
+
+        exposed = exposed.translate(
+            -(horizontalGreyAreaSize * zoomLevel * _heightPercentage),
+            -(verticalGreyAreaSize * zoomLevel * _heightPercentage));
+      }
+
+      double ratio = 1 / _heightPercentage;
+      ratio = ratio < 1 && kIsDesktop ? 1 : ratio;
+      if (zoomLevel == transformationController.value[0]) {
+        try {
+          final Size tileImageSize =
+              Size(exposed.width * _dpr * ratio, exposed.height * _dpr * ratio);
+          _tileImageOperation = CancelableOperation<Uint8List?>.fromFuture(
+              PdfViewerPlatform.instance.getTileImage(
+                  widget.pageIndex + 1,
+                  zoomLevel * _dpr * ratio,
+                  exposed.left / zoomLevel,
+                  exposed.top / zoomLevel,
+                  tileImageSize.width,
+                  tileImageSize.height,
+                  widget.documentID));
+          final Future<Uint8List?> imageFuture = _tileImageOperation!.value;
+          await imageFuture.then((Uint8List? tileImage) {
+            if (tileImage != null &&
+                zoomLevel == transformationController.value[0]) {
+              _createImage(tileImage, tileImageSize.width.toInt(),
+                      tileImageSize.height.toInt())
+                  .then((ui.Image image) {
+                if (mounted) {
+                  setState(() {
+                    _tileImageCache = TileImage(
+                        widget.pageIndex,
+                        tileImage,
+                        Rect.fromLTWH(
+                            exposed.left / zoomLevel,
+                            exposed.top / zoomLevel,
+                            exposed.width / zoomLevel,
+                            exposed.height / zoomLevel),
+                        tileImageSize);
+                    _tileImage = RawImage(
+                      image: image,
+                      width: tileImageSize.width,
+                      height: tileImageSize.height,
+                      fit: BoxFit.fill,
+                    );
+                  });
+                }
+              });
+            }
+          });
+        } catch (_) {
+        } finally {
+          _tileImageOperation?.cancel();
+          _tileImageOperation = null;
+        }
+      }
+    }
+  }
+
+  /// Get the page image
+  void getPageImage(Size viewportSize, double zoomLevel) {
+    _pageTimer ??= Timer(Durations.short2, () {
+      if (widget.pdfPages.isEmpty) {
+        return;
+      }
+      _getImage(viewportSize, zoomLevel).then((_) {
+        _pageTimer = null;
+        _pageImageOperation = null;
+      });
+    });
+  }
+
+  /// Clear the page image
+  void clearPageImage({bool dispose = false}) {
+    _pdfPage?.image?.dispose();
+    _tileImage?.image?.dispose();
+    if (!dispose) {
+      if (mounted) {
+        setState(() {
+          _pdfPage = null;
+          _tileImage = null;
+        });
+      }
+    } else {
+      _pdfPage = null;
+      _tileImage = null;
+    }
+    _tileImageOperation?.cancel();
+    _pageImageOperation?.cancel();
+    _tileImageOperation = null;
+    _pageImageOperation = null;
+    _tileImageCache = null;
+    _pageTimer?.cancel();
+    _pageTimer = null;
+    _isTile = false;
+    _previousImageFactor = -1.0;
   }
 }
 
@@ -834,8 +1114,26 @@ class PdfPageInfo {
   PdfPageInfo(this.pageOffset, this.pageSize);
 
   /// Page start offset
-  final double pageOffset;
+  double pageOffset;
 
   /// Size of page in the viewport
-  final Size pageSize;
+  Size pageSize;
+}
+
+/// Information about the tile image
+class TileImage {
+  /// Constructor of TileImage
+  TileImage(this.pageIndex, this.image, this.visibleRect, this.imageSize);
+
+  /// Page index
+  final int pageIndex;
+
+  /// Tile image
+  final Uint8List image;
+
+  /// Visible rect
+  final Rect visibleRect;
+
+  /// Image size
+  Size imageSize;
 }

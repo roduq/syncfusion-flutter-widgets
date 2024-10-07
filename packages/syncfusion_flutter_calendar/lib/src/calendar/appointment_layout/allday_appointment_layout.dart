@@ -31,7 +31,8 @@ class AllDayAppointmentLayout extends StatefulWidget {
       this.width,
       this.height,
       this.localizations,
-      this.updateCalendarState);
+      this.updateCalendarState,
+      {super.key});
 
   /// Holds the calendar instance used the get the properties of calendar.
   final SfCalendar calendar;
@@ -1393,7 +1394,7 @@ class _AllDayAppointmentRenderObject extends CustomCalendarRenderObject {
           appointmentView.startIndex <= index &&
           appointmentView.endIndex > index) {
         selectionDecoration ??= BoxDecoration(
-          color: calendarTheme.brightness == Brightness.light
+          color: themeData.brightness == Brightness.light
               ? Colors.white.withOpacity(0.3)
               : Colors.black.withOpacity(0.4),
           border:

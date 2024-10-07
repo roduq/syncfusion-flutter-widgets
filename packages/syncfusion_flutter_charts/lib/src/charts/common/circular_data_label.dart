@@ -222,8 +222,13 @@ class _CircularDataLabelContainerState<T, D>
       return;
     }
 
+    final bool hasSortedIndexes = renderer!.sortingOrder != SortingOrder.none &&
+        sortedIndexes != null &&
+        sortedIndexes!.isNotEmpty;
+
     for (int i = 0; i < renderer!.dataCount; i++) {
-      _obtainLabel(i, actualXValues, yLength, positions, posAdj, callback, add);
+      _obtainLabel(i, actualXValues, yLength, positions, posAdj, callback, add,
+          hasSortedIndexes);
     }
   }
 
@@ -240,7 +245,9 @@ class _CircularDataLabelContainerState<T, D>
     int posAdj,
     _ChartDataLabelWidgetBuilder<T, D> callback,
     Function(CircularChartDataLabelPositioned) add,
+    bool hasSortedIndexes,
   ) {
+    final int pointIndex = hasSortedIndexes ? sortedIndexes![index] : index;
     final num x = xValues![index];
     final CircularChartPoint<D> point =
         CircularChartPoint<D>(x: rawXValues[index] as D?);
@@ -264,10 +271,10 @@ class _CircularDataLabelContainerState<T, D>
         position: position,
         point: point,
         child: callback(
-          widget.dataSource[index],
+          widget.dataSource[pointIndex],
           point,
           widget.series,
-          index,
+          pointIndex,
           renderer!.index,
           position,
         ),
@@ -364,6 +371,7 @@ class RenderCircularDataLabelStack<T, D> extends RenderChartElementStack {
   late CircularSeriesRenderer<T, D>? series;
   late LinkedList<CircularChartDataLabelPositioned>? labels;
   late DataLabelSettings settings;
+  bool hasTrimmedDataLabel = false;
 
   List<CircularDataLabelBoxParentData> widgets =
       <CircularDataLabelBoxParentData>[];
@@ -378,10 +386,15 @@ class RenderCircularDataLabelStack<T, D> extends RenderChartElementStack {
 
   @override
   bool hitTestSelf(Offset position) {
-    return true;
+    return (series?.parent?.onDataLabelTapped != null || hasTrimmedDataLabel) &&
+        _findSelectedDataLabelIndex(position) != -1;
   }
 
   int _findSelectedDataLabelIndex(Offset localPosition) {
+    if (series?.parent?.onDataLabelTapped == null && !hasTrimmedDataLabel) {
+      return -1;
+    }
+
     if (childCount > 0) {
       RenderBox? child = lastChild;
       while (child != null) {
@@ -427,13 +440,15 @@ class RenderCircularDataLabelStack<T, D> extends RenderChartElementStack {
         settings,
         selectedIndex,
       ));
-    } else {
+    } else if (hasTrimmedDataLabel) {
       final int selectedIndex = _findSelectedDataLabelIndex(localPosition);
       if (selectedIndex == -1) {
         return;
       }
       final CircularChartPoint point = labels!.elementAt(selectedIndex).point!;
-      if (point.trimmedText != null && point.text != point.trimmedText) {
+      if (point.isVisible &&
+          point.trimmedText != null &&
+          point.text != point.trimmedText) {
         _showTooltipForTrimmedDataLabel(point, selectedIndex);
       }
     }
@@ -441,13 +456,17 @@ class RenderCircularDataLabelStack<T, D> extends RenderChartElementStack {
 
   @override
   void handlePointerHover(Offset localPosition) {
-    final int selectedIndex = _findSelectedDataLabelIndex(localPosition);
-    if (selectedIndex == -1) {
-      return;
-    }
-    final CircularChartPoint point = labels!.elementAt(selectedIndex).point!;
-    if (point.trimmedText != null && point.text != point.trimmedText) {
-      _showTooltipForTrimmedDataLabel(point, selectedIndex);
+    if (hasTrimmedDataLabel) {
+      final int selectedIndex = _findSelectedDataLabelIndex(localPosition);
+      if (selectedIndex == -1) {
+        return;
+      }
+      final CircularChartPoint point = labels!.elementAt(selectedIndex).point!;
+      if (point.isVisible &&
+          point.trimmedText != null &&
+          point.text != point.trimmedText) {
+        _showTooltipForTrimmedDataLabel(point, selectedIndex);
+      }
     }
   }
 
@@ -456,7 +475,7 @@ class RenderCircularDataLabelStack<T, D> extends RenderChartElementStack {
     final RenderCircularChartPlotArea plotArea =
         series!.parent! as RenderCircularChartPlotArea;
 
-    plotArea.behaviorArea!.showTooltip(TooltipInfo(
+    plotArea.behaviorArea?.showTooltip(TooltipInfo(
       primaryPosition: localToGlobal(point.labelRect.topCenter),
       secondaryPosition: localToGlobal(point.labelRect.topCenter),
       text: point.text,
@@ -501,8 +520,10 @@ class RenderCircularDataLabelStack<T, D> extends RenderChartElementStack {
             series!.dataLabelPosition(currentChildData, child.size);
         // TODO(Lavanya): Need to handle the offset value for the
         // shift data label.
-        currentChildData.offset +=
+        final Offset offset =
             _invokeDataLabelRender(currentChildData.dataPointIndex);
+        currentChildData.offset = Offset(currentChildData.offset.dx + offset.dx,
+            currentChildData.offset.dy - offset.dy);
         child = nextSibling;
       }
 
@@ -521,24 +542,26 @@ class RenderCircularDataLabelStack<T, D> extends RenderChartElementStack {
               ..point = currentLabel.point;
 
         final DataLabelText details = currentLabel.child as DataLabelText;
-        currentLabel.offset =
+        final Offset offset =
             _invokeDataLabelRender(currentLabel.dataPointIndex, details);
+        currentLabel.offset = Offset(currentLabel.offset.dx + offset.dx,
+            currentLabel.offset.dy - offset.dy);
         currentLabel.point!.text = details.text;
         currentLabel.size = measureText(details.text, details.textStyle);
         currentLabel.offset +=
             series!.dataLabelPosition(currentLabelData, currentLabel.size);
+        hasTrimmedDataLabel = currentLabel.point!.trimmedText != null;
 
         if (currentLabel.point!.text != details.text) {
           details.text = currentLabel.point!.text!;
           currentLabel.size = measureText(details.text, details.textStyle);
         }
-
-        // TODO(Lavanya): Need to handle the offset value for the
-        // shift data label.
       }
       if (series!.dataLabelSettings.labelIntersectAction ==
           LabelIntersectAction.shift) {
         shiftCircularDataLabels(series!, labels!);
+        hasTrimmedDataLabel =
+            labels!.any((element) => element.point!.trimmedText != null);
       }
     }
   }
@@ -569,7 +592,7 @@ class RenderCircularDataLabelStack<T, D> extends RenderChartElementStack {
       return dataLabelArgs.offset;
     }
 
-    return Offset.zero;
+    return settings.offset;
   }
 
   @override

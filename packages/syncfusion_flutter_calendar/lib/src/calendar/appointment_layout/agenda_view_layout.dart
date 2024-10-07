@@ -32,7 +32,8 @@ class AgendaViewLayout extends StatefulWidget {
       this.width,
       this.height,
       this.placeholderTextStyle,
-      this.calendar);
+      this.calendar,
+      {super.key});
 
   /// Defines the month view customization details.
   final MonthViewSettings? monthViewSettings;
@@ -875,7 +876,7 @@ class _AgendaViewRenderObject extends CustomCalendarRenderObject {
         : themeData.textTheme.bodyMedium!
             .copyWith(
                 color: isLargerScheduleUI &&
-                        calendarTheme.brightness == Brightness.light
+                        themeData.brightness == Brightness.light
                     ? Colors.black87
                     : Colors.white,
                 fontSize: 13)

@@ -824,8 +824,9 @@ class _TreemapState extends State<Treemap> with SingleTickerProviderStateMixin {
           // To place the pointer at the center of the segment in case of
           // solid bar legend type.
           normalized = 0.5;
-        } else
+        } else {
           normalized = value / (length - 1);
+        }
       }
     }
     return Offset(normalized, normalized);
@@ -2132,7 +2133,8 @@ class _TileDecorState extends State<_TileDecor> with TickerProviderStateMixin {
 
   @override
   void didUpdateWidget(_TileDecor oldWidget) {
-    if (widget.sortAscending != oldWidget.sortAscending) {
+    if (widget.sortAscending != oldWidget.sortAscending ||
+        widget.details.color != oldWidget.details.color) {
       _colorTween =
           ColorTween(begin: widget.details.color, end: widget.details.color);
       if (widget.details.level.tooltipBuilder != null) {

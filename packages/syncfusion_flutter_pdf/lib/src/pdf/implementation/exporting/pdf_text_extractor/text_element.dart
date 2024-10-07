@@ -17,7 +17,7 @@ class TextElement {
   //constructor
   /// internal constructor
   TextElement(this.text, MatrixHelper? transformMatrix) {
-    transformations = _TransformationStack(transformMatrix);
+    transformations = TransformationStack(transformMatrix);
     _initialize();
   }
 
@@ -26,13 +26,13 @@ class TextElement {
   late String text;
 
   /// internal field
-  late _TransformationStack transformations;
+  late TransformationStack transformations;
 
   /// internal field
   late List<Glyph> textElementGlyphList;
 
   /// internal field
-  bool? isExtractTextData;
+  late bool isExtractTextData;
 
   /// internal field
   late String fontName;
@@ -928,6 +928,8 @@ class TextElement {
         systemFontGlyph =
             fontGlyphWidths![letter.codeUnitAt(0)]! * charSizeMultiplier;
       }
+    } else if (defaultGlyphWidth != null && defaultGlyphWidth! > 0) {
+      systemFontGlyph = defaultGlyphWidth! * charSizeMultiplier;
     }
     gly.width = (systemFontGlyph == null) ? 0 : systemFontGlyph;
     final MatrixHelper identity = MatrixHelper(1, 0, 0, 1, 0, 0);
@@ -976,6 +978,14 @@ class TextElement {
         gly.width * tempFontSize,
         tempFontSize);
     textElementGlyphList.add(gly);
+    if (isExtractTextData && gly.toUnicode.length != 1) {
+      for (int i = 0; i < gly.toUnicode.length - 1; i++) {
+        final Glyph emptyGlyph = Glyph();
+        emptyGlyph.boundingRect =
+            Rect.fromLTWH(gly.boundingRect.right, gly.boundingRect.top, 0, 0);
+        textElementGlyphList.add(emptyGlyph);
+      }
+    }
     _updateTextMatrix(gly);
     transformations._popTransform();
     g.transformMatrix = defaultTransformations;
@@ -1011,8 +1021,8 @@ class TextElement {
   }
 }
 
-class _TransformationStack {
-  _TransformationStack([MatrixHelper? transformMatrix]) {
+class TransformationStack {
+  TransformationStack([MatrixHelper? transformMatrix]) {
     _initialTransform = (transformMatrix != null)
         ? transformMatrix
         : MatrixHelper(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);

@@ -88,12 +88,17 @@ namespace pdfviewer
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result)
   {
     auto id = std::get<std::string>(*method_call.arguments());
-    std::shared_ptr<PdfDocument> document = getPdfDocument(id);
-    int pageCount = FPDF_GetPageCount(document->pdfDocument);
+    std::shared_ptr<PdfDocument> documentPtr = getPdfDocument(id);
+    if (documentPtr == nullptr)
+    {
+      result->Error("Error", "Document not found");
+      return;
+    }
+    int pageCount = FPDF_GetPageCount(documentPtr->pdfDocument);
     std::vector<double> pageHeights;
     for (int pageIndex = 0; pageIndex < pageCount; pageIndex++)
     {
-      FPDF_PAGE page = FPDF_LoadPage(document->pdfDocument, pageIndex);
+      FPDF_PAGE page = FPDF_LoadPage(documentPtr->pdfDocument, pageIndex);
       double height = FPDF_GetPageHeightF(page);
       pageHeights.push_back(height);
       FPDF_ClosePage(page);
@@ -107,12 +112,17 @@ namespace pdfviewer
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result)
   {
     auto id = std::get<std::string>(*method_call.arguments());
-    std::shared_ptr<PdfDocument> document = getPdfDocument(id);
-    int pageCount = FPDF_GetPageCount(document->pdfDocument);
+    std::shared_ptr<PdfDocument> documentPtr = getPdfDocument(id);
+    if (documentPtr == nullptr)
+    {
+      result->Error("Error", "Document not found");
+      return;
+    }
+    int pageCount = FPDF_GetPageCount(documentPtr->pdfDocument);
     std::vector<double> pageWidth;
     for (int pageIndex = 0; pageIndex < pageCount; pageIndex++)
     {
-      FPDF_PAGE page = FPDF_LoadPage(document->pdfDocument, pageIndex);
+      FPDF_PAGE page = FPDF_LoadPage(documentPtr->pdfDocument, pageIndex);
       double width = FPDF_GetPageWidthF(page);
       pageWidth.push_back(width);
       FPDF_ClosePage(page);
@@ -157,76 +167,75 @@ namespace pdfviewer
   {
     const auto *arguments = std::get_if<flutter::EncodableMap>(method_call.arguments());
     auto pageIndex = arguments->find(flutter::EncodableValue("index"));
+    auto widthArgs = arguments->find(flutter::EncodableValue("width"));
+    auto heightArgs = arguments->find(flutter::EncodableValue("height"));
+    auto documentID = arguments->find(flutter::EncodableValue("documentID"));
+
+    auto id = std::get<std::string>(documentID->second);
+    auto height = std::get<int>(heightArgs->second);
+    auto width = std::get<int>(widthArgs->second);
+    auto index = std::get<int>(pageIndex->second);
+
+    std::shared_ptr<PdfDocument> documentPtr = getPdfDocument(id);
+    if (documentPtr == nullptr)
+    {
+      result->Error("Error", "Document not found");
+      return;
+    }
+    FPDF_DOCUMENT document = documentPtr->pdfDocument;
+    FPDF_PAGE page = FPDF_LoadPage(document, index - 1);
+   
+    // Create empty bitmap and render page onto it
+    auto bitmap = FPDFBitmap_Create(width, height, 0);
+    FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xFFFFFFFF);
+    FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, FPDF_LCD_TEXT | FPDF_REVERSE_BYTE_ORDER);
+
+    uint8_t *scanArg = static_cast<uint8_t *>(FPDFBitmap_GetBuffer(bitmap));
+     
+    // Calculate the total size of the pixel buffer
+    size_t bufferSize = width * height * 4; 
+    std::vector<uint8_t> imageData(scanArg, scanArg + bufferSize);
+
+    FPDFBitmap_Destroy(bitmap);
+    FPDF_ClosePage(page);
+
+    result->Success(flutter::EncodableValue(imageData));
+  }
+
+  void GetPdfPageTileImage(
+      const flutter::MethodCall<flutter::EncodableValue> &method_call,
+      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result)
+  {
+    const auto *arguments = std::get_if<flutter::EncodableMap>(method_call.arguments());
+    auto pageNumberArgument = arguments->find(flutter::EncodableValue("pageNumber"));
     auto currentScale = arguments->find(flutter::EncodableValue("scale"));
     auto documentID = arguments->find(flutter::EncodableValue("documentID"));
+    auto xArgument = arguments->find(flutter::EncodableValue("x"));
+    auto yArgument = arguments->find(flutter::EncodableValue("y"));
+    auto widthArgument = arguments->find(flutter::EncodableValue("width"));
+    auto heightArgument = arguments->find(flutter::EncodableValue("height"));
     auto id = std::get<std::string>(documentID->second);
     auto scale = std::get<double>(currentScale->second);
-    auto index = std::get<int>(pageIndex->second);
+    auto pageNumber = std::get<int>(pageNumberArgument->second);
+    auto x = std::get<double>(xArgument->second);
+    auto y = std::get<double>(yArgument->second);
+    int width = (int)std::get<double>(widthArgument->second);
+    int height = (int)std::get<double>(heightArgument->second);
     FPDF_DOCUMENT document = getPdfDocument(id)->pdfDocument;
-    FPDF_PAGE page = FPDF_LoadPage(document, index - 1);
-    if (scale < 1.75)
-    {
-      scale = 1.75;
-    }
-    int pageWidth = (int)(FPDF_GetPageWidthF(page) * scale);
-    int pageHeight = (int)(FPDF_GetPageHeightF(page) * scale);
+    FPDF_PAGE page = FPDF_LoadPage(document, pageNumber - 1);
+
+    FS_MATRIX matrix = {(float)scale, 0, 0, (float)scale, (float)(-x * scale), (float)(-y * scale)};
+    FS_RECTF rect = {0,0, (float)(width * scale), (float)(height * scale)};
+
     // Create empty bitmap and render page onto it
-    auto bitmap = FPDFBitmap_Create(pageWidth, pageHeight, 0);
-    FPDFBitmap_FillRect(bitmap, 0, 0, pageWidth, pageHeight, 0xFFFFFFFF);
-    FPDF_RenderPageBitmap(bitmap, page, 0, 0, pageWidth, pageHeight, 0, FPDF_LCD_TEXT);
-
-    // Convert bitmap into RGBA format
+    auto bitmap = FPDFBitmap_Create(width, height, 0);
+    FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xFFFFFFFF);
+    FPDF_RenderPageBitmapWithMatrix(bitmap, page, &matrix, &rect, FPDF_LCD_TEXT | FPDF_REVERSE_BYTE_ORDER);
     uint8_t *scanArg = static_cast<uint8_t *>(FPDFBitmap_GetBuffer(bitmap));
-    auto bitmapStride = FPDFBitmap_GetStride(bitmap);
-
-    // Convert to image format
-    Gdiplus::GdiplusStartupInput gdiplusStartupInput;
-    ULONG_PTR tokenGDI;
-    Gdiplus::GdiplusStartup(&tokenGDI, &gdiplusStartupInput, NULL);
-
-    // Get the CLSID of the image encoder.
-    CLSID pngClsid;
-    GetPNGImageID(&pngClsid);
-
-    // Create gdi+ bitmap from raw image data
-    auto gdiBitmap =
-        new Gdiplus::Bitmap(pageWidth, pageHeight, bitmapStride, PixelFormat32bppRGB, scanArg);
-
-    // Create stream for converted image
-    IStream *stream = nullptr;
-    CreateStreamOnHGlobal(NULL, TRUE, &stream);
-
-    // Encode image onto stream
-    auto gdiStatus = gdiBitmap->Save(stream, &pngClsid, NULL);
-    if (gdiStatus == Gdiplus::OutOfMemory)
-    {
-      throw std::exception("Image encode failed due to out of memory");
-    }
-    else if (gdiStatus != Gdiplus::Ok)
-    {
-      throw std::exception("Image endode failed");
-    }
-
-    // Get raw memory of stream
-    HGLOBAL global = NULL;
-    GetHGlobalFromStream(stream, &global);
-
-    // copy IStream to buffer
-    size_t bufferSize = GlobalSize(global);
-    std::vector<uint8_t> imageData;
-    imageData.resize(bufferSize);
-
-    // lock & unlock memory
-    LPVOID lockImage = GlobalLock(global);
-    memcpy(&imageData[0], lockImage, bufferSize);
-    GlobalUnlock(global);
-
-    // Close stream
-    stream->Release();
-
-    // Cleanup gid+
-    delete gdiBitmap;
-    Gdiplus::GdiplusShutdown(tokenGDI);
+     
+    // Calculate the total size of the pixel buffer
+    size_t bufferSize = width * height * 4; 
+    std::vector<uint8_t> imageData(scanArg, scanArg + bufferSize);
 
     FPDFBitmap_Destroy(bitmap);
     FPDF_ClosePage(page);
@@ -250,9 +259,13 @@ namespace pdfviewer
     {
       GetPagesWidth(method_call, std::move(result));
     }
-    else if (method_call.method_name().compare("getImage") == 0)
+    else if (method_call.method_name().compare("getPage") == 0)
     {
       GetPdfPageImage(method_call, std::move(result));
+    }
+    else if (method_call.method_name().compare("getTileImage") == 0)
+    {
+      GetPdfPageTileImage(method_call, std::move(result));
     }
     else if (method_call.method_name().compare("closeDocument") == 0)
     {

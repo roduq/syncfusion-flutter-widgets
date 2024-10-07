@@ -1,4 +1,166 @@
-## Unreleased
+## [26.2.10] - 08/20/2024
+
+**Bugs**
+
+* Exception will no longer be thrown while extracting text from a particular PDF document.
+
+## [26.2.9] - 08/13/2024
+
+**Bugs**
+
+* Text will now be properly extracted in the Safari browser on macOS.
+
+## [26.2.7] - 07/30/2024
+
+**Bugs**
+
+* The text color now remains consistent after decrypting and saving the PDF document.
+
+## [26.2.4] - 07/24/2024
+
+**Bugs**
+
+* Incorrect bounds are no longer being retrieved when extracting text from a specific PDF document.
+
+## [26.1.42] - 07/16/2024
+
+**Bugs**
+
+* The issue causing null check errors when retrieving items from a radio button field in the PDF document has been resolved.
+
+* The issue with type casting no longer occurs when retrieving annotations from a PDF document.
+
+## [26.1.41] - 07/09/2024
+
+**Bugs**
+
+* The performance issue no longer occurs when reading the signature field from the PDF document.
+
+* The type cast issue no longer occurs when flattening the signature in a specific PDF document.
+
+## [26.1.40] - 07/02/2024
+
+**Bugs**
+
+* High memory consumption will no longer occur while extracting text from large PDF documents.
+
+## [26.1.38] - 06/19/2024
+
+**Bugs**
+
+* Extracting text lines now returns the proper bounds for the CID font type in the PDF document.
+
+* Performance issue no longer occurs while extracting text lines from the PDF document.
+
+## [26.1.35] - 06/11/2024
+
+**Features**
+
+* Provided support for adding timestamp and LTV in PDF signature.
+
+## [25.2.6] - 05/28/2024
+
+**Bugs**
+
+* Resolved the issue where flattening some form fields was not working in a specific PDF document.
+
+## [25.2.5] - 05/21/2024
+
+**Bugs**
+
+* Preservation issues no longer occur when drawing on a page with negative crop box x and y coordinates.
+
+## [25.1.42] - 04/30/2024
+
+**Bugs**
+
+* Extracting text from an encrypted PDF document will no longer significantly increase file size and corrupt the document.
+
+## [25.1.41] - 04/23/2024
+
+**Bugs**
+
+* The existing signature no longer becomes invalid when adding a second signature to the PDF document.
+
+## [25.1.39] - 04/09/2024
+
+**Bugs**
+
+* RangeError will no longer occur while extracting text lines from the PDF document.
+
+## [25.1.37] - 03/26/2024
+
+**Bugs**
+
+* Preservation issue will no longer occur while flattening the signature field in the PDF document.
+
+* The issue with the invalid signature has been resolved when signing the PDF document.
+
+## [25.1.35] - 03/15/2024
+
+**Breaking changes**
+
+* The `sign` method in the `IPdfExternalSigner` class has been changed to an asynchronous type, and the `signSync` method has been added for synchronous signing.
+
+**Features**
+
+* Provided support for importing and exporting annotations in the PDF document.
+
+* Provided support for asynchronous external signing in the PDF document.
+
+## [24.2.8] - 02/27/2024
+
+**Bugs**
+
+* Resolved the issue where extracting text returns incorrect results for a specific PDF document.
+
+* Invalid font name error will no longer occur when extracting text from specific PDF document.
+
+## [24.2.5] - 02/13/2024
+
+**Bugs**
+
+* Extracting text lines will no longer return incorrect results for specific PDF documents.
+
+## [24.2.4] - 02/06/2024
+
+**Bugs**
+
+* Find text related issues are now resolved in PDF documents.
+
+* Extract text is now working properly in specific PDF document.
+
+## [24.2.3] - 01/31/2024
+
+**Features**
+
+* Provided support to check and uncheck the check box field items.
+
+## [24.1.46] - 01/17/2024
+
+**General**
+
+* Upgraded the `intl` package to the latest version 0.19.0.
+
+## [24.1.45] - 01/09/2024
+
+**Bugs**
+
+* Preservation failure no longer occurs in Mac PDF viewer while saving specific encrypted PDF document.
+
+## [24.1.44] - 01/03/2023
+
+**Bugs**
+
+* Null check error will no longer occur while removing pages from the PDF document.
+
+## [24.1.43] - 12/27/2023
+
+**Bugs**
+
+* Preservation issue will no longer occur while flattening text box field in specific PDF document.
+
+## [24.1.41] - 12/18/2023
 
 **Features**
 

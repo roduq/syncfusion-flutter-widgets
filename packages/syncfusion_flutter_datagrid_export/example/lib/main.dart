@@ -13,16 +13,18 @@ import 'helper/save_file_mobile.dart'
     if (dart.library.html) 'helper/save_file_web.dart' as helper;
 
 void main() {
-  runApp(MyApp());
+  runApp(const MyApp());
 }
 
 /// The application that contains datagrid on it.
 class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Syncfusion DataGrid Demo',
-      theme: ThemeData(useMaterial3: false),
+      theme: ThemeData(primarySwatch: Colors.blue),
       home: const MyHomePage(),
     );
   }

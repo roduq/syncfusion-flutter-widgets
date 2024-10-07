@@ -53,6 +53,13 @@ class PdfCrossTable {
     _bForceNew = true;
     _isColorSpace = false;
   }
+
+  /// internal constructor
+  PdfCrossTable.fromFdf(List<int> docStream) {
+    _data = docStream;
+    crossTable = CrossTable.fromFdf(docStream, this);
+  }
+
   //Fields
   PdfDocument? _pdfDocument;
   int _count = 0;
@@ -1378,7 +1385,7 @@ class PdfCrossTable {
       }
     }
     //iw.Flush();
-    xRefStream.dataStream = ms;
+    xRefStream.data = ms;
     xRefStream[PdfDictionaryProperties.index] = sectionIndeces;
     xRefStream[PdfDictionaryProperties.size] = PdfNumber(this.count);
     xRefStream[PdfDictionaryProperties.prev] = PdfNumber(prevXRef);
@@ -1444,7 +1451,7 @@ class PdfCrossTable {
       }
     }
     //iw.Flush();
-    xRefStream.dataStream = ms;
+    xRefStream.data = ms;
     xRefStream[PdfDictionaryProperties.index] = sectionIndeces;
     xRefStream[PdfDictionaryProperties.size] = PdfNumber(this.count);
     xRefStream[PdfDictionaryProperties.prev] = PdfNumber(prevXRef);
@@ -1632,7 +1639,10 @@ class PdfCrossTable {
           });
           if (obj is PdfStream) {
             final PdfStream stream = obj;
-            if (PdfDocumentHelper.getHelper(document!).isEncrypted &&
+            if (objNumbers.isNotEmpty) {
+              stream.crossTable = this;
+              stream.objNumber = objNumbers.last.objNum;
+            } else if (PdfDocumentHelper.getHelper(document!).isEncrypted &&
                 !stream.decrypted! &&
                 objNumbers.isNotEmpty &&
                 encryptor != null &&
@@ -1677,9 +1687,11 @@ class PdfCrossTable {
             documentCatalog!.containsKey(PdfDictionaryProperties.outlines)) {
           final IPdfPrimitive? dict = PdfCrossTable.dereference(
               documentCatalog![PdfDictionaryProperties.outlines]);
-          return dict != null && dict is PdfDictionary && dict == outline
-              ? (true)
-              : _checkForOutlinesAndDestination(outline);
+          if (dict != null && dict is PdfDictionary && dict == outline) {
+            return true;
+          } else {
+            return _checkForOutlinesAndDestination(outline);
+          }
         }
       }
     } else if (dictionary.containsKey(PdfDictionaryProperties.limits)) {

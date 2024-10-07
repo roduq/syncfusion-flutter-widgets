@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'element_widget.dart';
+
 typedef TooltipWidgetBuilder = Widget? Function(
     BuildContext, TooltipInfo?, Size);
 
@@ -54,6 +56,31 @@ class TooltipInfo {
     ];
     return Object.hashAll(values);
   }
+}
+
+class TooltipOpacity extends Opacity {
+  const TooltipOpacity({
+    super.key,
+    required super.opacity,
+    super.alwaysIncludeSemantics = false,
+    super.child,
+  });
+
+  @override
+  RenderOpacity createRenderObject(BuildContext context) {
+    return TooltipOpacityRenderBox(
+      opacity: opacity,
+      alwaysIncludeSemantics: alwaysIncludeSemantics,
+    );
+  }
+}
+
+class TooltipOpacityRenderBox extends RenderOpacity {
+  TooltipOpacityRenderBox({
+    super.opacity = 1.0,
+    super.alwaysIncludeSemantics = false,
+    super.child,
+  });
 }
 
 class CoreTooltip extends StatefulWidget {
@@ -139,7 +166,7 @@ class CoreTooltipState extends State<CoreTooltip>
       final RenderObject? renderObject = tooltipElement.findRenderObject();
       if (renderObject != null &&
           renderObject.attached &&
-          renderObject is RenderConstrainedLayoutBuilder) {
+          renderObject is CustomRenderConstrainedLayoutBuilder) {
         renderObject.markNeedsBuild();
       }
     }
@@ -160,7 +187,13 @@ class CoreTooltipState extends State<CoreTooltip>
       return;
     }
 
-    _showTimer = Timer(Duration(milliseconds: widget.showDuration), () {
+    _showTimer = Timer(
+        // When the [animationDuration] is 3000 and the [showDuration] is 3000,
+        // the tooltip will start hiding after it completes the scale animation,
+        // without staying in the visual for 3 seconds.
+        // So, [widget.animationDuration] has been considered in [_showTimer].
+        Duration(milliseconds: widget.animationDuration + widget.showDuration),
+        () {
       if (mounted) {
         hide();
         _showTimer = null;
@@ -202,9 +235,9 @@ class CoreTooltipState extends State<CoreTooltip>
         chartThemeData.platform == TargetPlatform.macOS ||
         chartThemeData.platform == TargetPlatform.windows ||
         chartThemeData.platform == TargetPlatform.linux;
-    return Opacity(
+    return TooltipOpacity(
       opacity: widget.opacity,
-      child: LayoutBuilder(
+      child: CustomLayoutBuilder(
         key: _tooltipKey,
         builder: (BuildContext context, BoxConstraints constraints) {
           return _CoreTooltipRenderObjectWidget(
@@ -499,7 +532,25 @@ class _CoreTooltipRenderBox extends RenderProxyBox {
   }
 
   @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    if (_state._animation.value == 1.0 &&
+        child != null &&
+        child!.parentData != null) {
+      final BoxParentData childParentData = child!.parentData! as BoxParentData;
+      return result.addWithPaintOffset(
+        offset: childParentData.offset,
+        position: position,
+        hitTest: (BoxHitTestResult result, Offset transformed) {
+          return child!.hitTest(result, position: transformed);
+        },
+      );
+    }
+    return false;
+  }
+
+  @override
   void performLayout() {
+    // Hide the tooltip while resizing.
     if (!hasSize || size != constraints.biggest) {
       _nosePosition = null;
       _primaryPosition = null;
@@ -534,10 +585,18 @@ class _CoreTooltipRenderBox extends RenderProxyBox {
       innerPadding: _innerPadding,
     );
 
+    final int multiplier = (_effectivePreferTooltipOnTop! ? 1 : -1);
+    final double halfTooltipHeight = child!.size.height / 2;
+    final Offset pathShift = Offset(
+      _nosePosition!.dx,
+      _nosePosition!.dy -
+          (_triangleHeight * multiplier + halfTooltipHeight * multiplier),
+    );
+    _path = _path.shift(pathShift);
+
     final Rect pathBounds = _path.getBounds();
     final Offset pathCenter = pathBounds.center;
-    final double triangleHeight =
-        _triangleHeight * (_effectivePreferTooltipOnTop! ? 1 : -1);
+    final double triangleHeight = _triangleHeight * multiplier;
     final Offset childPosition = Offset(
       pathCenter.dx - child!.size.width / 2,
       pathCenter.dy - (child!.size.height + triangleHeight) / 2,
@@ -615,20 +674,17 @@ class _CoreTooltipRenderBox extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    final double animationValue = _state._animation.value;
     if (child == null ||
         _nosePosition == null ||
         _effectivePreferTooltipOnTop == null) {
       return;
     }
 
-    final double halfTooltipHeight = child!.size.height / 2;
-
     context.canvas.save();
     context.canvas.translate(_nosePosition!.dx, _nosePosition!.dy);
-    context.canvas.scale(_state._animation.value);
-    final double centerY = _triangleHeight + halfTooltipHeight;
-    context.canvas
-        .translate(0.0, centerY * (_effectivePreferTooltipOnTop! ? -1 : 1));
+    context.canvas.scale(animationValue);
+    context.canvas.translate(-_nosePosition!.dx, -_nosePosition!.dy);
     // In web HTML rendering, fill color clipped half of its tooltip's size.
     // To avoid this issue we are drawing stroke before fill.
     // Due to this, half of the stroke width only
@@ -641,11 +697,17 @@ class _CoreTooltipRenderBox extends RenderProxyBox {
     context.canvas.drawPath(_path, _strokePaint);
     // Drawing fill color.
     context.canvas.drawPath(_path, _fillPaint);
-
+    // Clipping corners and to ignore excess portions.
     context.canvas.clipPath(_path);
-
+    // Drawing tooltip's builder/child.
     final BoxParentData childParentData = child!.parentData! as BoxParentData;
-    context.paintChild(child!, childParentData.offset + offset);
+    // Used [pushTransform] because scrollable widgets are not scaled with
+    // [context.paintChild].
+    context.pushTransform(true, Offset(_nosePosition!.dx, _nosePosition!.dy),
+        Matrix4.diagonal3Values(animationValue, animationValue, 1),
+        (PaintingContext context, Offset translateOffset) {
+      context.paintChild(child!, childParentData.offset + offset);
+    });
 
     context.canvas.restore();
   }

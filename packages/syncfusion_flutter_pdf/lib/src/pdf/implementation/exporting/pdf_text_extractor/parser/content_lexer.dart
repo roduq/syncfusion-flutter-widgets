@@ -14,6 +14,7 @@ class ContentLexer {
   int _charPointer = 0;
   bool _isArtifactContentEnds = false;
   bool _isContentEnded = false;
+  String? _tempContent;
 
   /// internal field
   bool isContainsArtifacts = false;
@@ -146,7 +147,8 @@ class ContentLexer {
     _resetToken();
     while (true) {
       final String ch = _consumeValue();
-      if (_isWhiteSpace(ch) || _isDelimiter(ch)) {
+      final String data = String.fromCharCode(int.parse(ch));
+      if (_isWhiteSpace(ch) || _isDelimiter(data)) {
         break;
       }
     }
@@ -173,8 +175,8 @@ class ContentLexer {
   }
 
   String _consumeValue() {
-    final String data = String.fromCharCode(int.parse(_currentChar));
-    operatorParams!.write(data);
+    _tempContent = String.fromCharCode(int.parse(_currentChar));
+    operatorParams!.write(_tempContent);
     if (isContainsArtifacts &&
         operatorParams.toString().contains('/Contents') &&
         !_isContentEnded) {
@@ -260,10 +262,13 @@ class ContentLexer {
 
   PdfToken _getHexadecimalString() {
     int parentLevel = 0;
+    bool skipParentLevel = false;
     String ch = String.fromCharCode(int.parse(_consumeValue()));
     while (true) {
       if (ch == '<') {
-        parentLevel++;
+        if (!skipParentLevel) {
+          parentLevel++;
+        }
         ch = String.fromCharCode(int.parse(_consumeValue()));
       } else if (ch == '>' && !_isArtifactContentEnds) {
         if (parentLevel == 0) {
@@ -284,6 +289,16 @@ class ContentLexer {
           }
           ch = String.fromCharCode(int.parse(_consumeValue()));
         }
+      } else if (operatorParams != null &&
+          operatorParams.toString().contains('ActualText') &&
+          ch == '(') {
+        skipParentLevel = true;
+        ch = String.fromCharCode(int.parse(_consumeValue()));
+      } else if (operatorParams != null &&
+          operatorParams.toString().contains('ActualText') &&
+          ch == ')') {
+        skipParentLevel = false;
+        ch = String.fromCharCode(int.parse(_consumeValue()));
       } else {
         ch = String.fromCharCode(int.parse(_consumeValue()));
       }

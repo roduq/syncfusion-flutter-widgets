@@ -44,6 +44,8 @@ class DateTimeAxis extends ChartAxis {
     super.minorTicksPerInterval,
     super.maximumLabels,
     super.plotOffset,
+    super.plotOffsetStart,
+    super.plotOffsetEnd,
     super.majorTickLines,
     super.minorTickLines,
     super.majorGridLines,
@@ -78,7 +80,10 @@ class DateTimeAxis extends ChartAxis {
     super.autoScrollingMode,
     super.axisLabelFormatter,
     this.onRendererCreated,
-  });
+  }) : assert(
+            (initialVisibleMaximum == null && initialVisibleMinimum == null) ||
+                autoScrollingDelta == null,
+            'Both properties have the same behavior to display the visible data points, use any one of the properties');
 
   /// Formats the date-time axis labels. The default data-time axis label can be
   /// formatted with various built-in date formats.
@@ -153,32 +158,113 @@ class DateTimeAxis extends ChartAxis {
   /// ```
   final DateTime? maximum;
 
-  /// The minimum visible value of the axis. The axis will be rendered from
-  /// this date initially.
+  /// The minimum visible value of the axis. The axis is rendered from this value initially, and
+  /// it applies only during load time. The value will not be updated when zooming or panning.
   ///
   /// Defaults to `null`.
+  ///
   /// ```dart
   /// Widget build(BuildContext context) {
   ///    return Container(
   ///        child: SfCartesianChart(
-  ///           primaryXAxis: DateTimeAxis(initialVisibleMinimum: DateTime(2000)),
+  ///           primaryYAxis: DateTimeAxis(initialVisibleMinimum: DateTime(2019)),
   ///        )
   ///    );
   /// }
   /// ```
+  ///
+  /// Use the [onRendererCreated] callback, as shown in the code below, to update the visible
+  /// minimum value dynamically.
+  ///
+  /// ```dart
+  /// DateTimeAxisController? axisController;
+  ///
+  /// @override
+  /// Widget build(BuildContext context) {
+  ///   return Scaffold(
+  ///     body: Column(
+  ///       children: [
+  ///         SfCartesianChart(
+  ///           primaryXAxis: DateTimeAxis(
+  ///             initialVisibleMinimum: DateTime(2019),
+  ///             onRendererCreated: (DateTimeAxisController controller) {
+  ///               axisController = controller;
+  ///             },
+  ///           ),
+  ///           series: <CartesianSeries<SalesData, DateTime>>[
+  ///             LineSeries<SalesData, DateTime>(
+  ///               dataSource: data,
+  ///               xValueMapper: (SalesData sales, _) => sales.year,
+  ///               yValueMapper: (SalesData sales, _) => sales.sales,
+  ///             ),
+  ///           ],
+  ///         ),
+  ///         TextButton(
+  ///           onPressed: () {
+  ///             if (axisController != null) {
+  ///              axisController!.visibleMinimum = DateTime(2017);
+  ///            }
+  ///           },
+  ///           child: const Text('Update Axis Range'),
+  ///         ),
+  ///       ],
+  ///     ),
+  ///   );
+  /// }
+  /// ```
   final DateTime? initialVisibleMinimum;
 
-  /// The maximum visible value of the axis. The axis will be rendered
-  /// from this date initially.
+  /// The maximum visible value of the axis. The axis is rendered from this value initially, and
+  /// it applies only during load time. The value will not be updated when zooming or panning.
   ///
   /// Defaults to `null`.
+  ///
   /// ```dart
   /// Widget build(BuildContext context) {
   ///    return Container(
   ///        child: SfCartesianChart(
-  ///          primaryXAxis: DateTimeAxis(initialVisibleMaximum: DateTime(2019)),
-  ///        )
-  ///    );
+  ///           primaryYAxis: DateTimeAxis(initialVisibleMaximum: DateTime(2020)),
+  ///        ));
+  /// }
+  /// ```
+  ///
+  /// Use the [onRendererCreated] callback, as shown in the code below, to update the visible
+  /// maximum value dynamically
+  ///
+  /// ```dart
+  /// DateTimeAxisController? axisController;
+  ///
+  /// @override
+  /// Widget build(BuildContext context) {
+  ///   return Scaffold(
+  ///     body: Column(
+  ///       children: [
+  ///         SfCartesianChart(
+  ///           primaryXAxis: DateTimeAxis(
+  ///             initialVisibleMaximum: DateTime(2020),
+  ///             onRendererCreated: (DateTimeAxisController controller) {
+  ///               axisController = controller;
+  ///             },
+  ///           ),
+  ///           series: <CartesianSeries<SalesData, DateTime>>[
+  ///             LineSeries<SalesData, DateTime>(
+  ///               dataSource: data,
+  ///               xValueMapper: (SalesData sales, _) => sales.year,
+  ///               yValueMapper: (SalesData sales, _) => sales.sales,
+  ///             ),
+  ///           ],
+  ///         ),
+  ///         TextButton(
+  ///           onPressed: () {
+  ///             if (axisController != null) {
+  ///              axisController!.visibleMaximum = DateTime(2024);
+  ///            }
+  ///           },
+  ///           child: const Text('Update Axis Range'),
+  ///         ),
+  ///       ],
+  ///     ),
+  ///   );
   /// }
   /// ```
   final DateTime? initialVisibleMaximum;
@@ -427,8 +513,17 @@ class RenderDateTimeAxis extends RenderChartAxis {
   }
 
   void _handleRangeControllerChange() {
-    _updateVisibleMinMax(
-        min: rangeController!.start, max: rangeController!.end);
+    dynamic start = rangeController!.start;
+    dynamic end = rangeController!.end;
+    if (rangeController!.start is! DateTime) {
+      start = DateTime.fromMillisecondsSinceEpoch(
+          (rangeController!.start as num).toInt());
+    }
+    if (rangeController!.end is! DateTime) {
+      end = DateTime.fromMillisecondsSinceEpoch(
+          (rangeController!.end as num).toInt());
+    }
+    _updateVisibleMinMax(min: start, max: end);
   }
 
   void _updateVisibleMinMax({DateTime? min, DateTime? max}) {
@@ -437,6 +532,20 @@ class RenderDateTimeAxis extends RenderChartAxis {
     }
     if (max != null) {
       controller.visibleMaximum = max;
+    }
+  }
+
+  @override
+  void updateRangeControllerValues(DoubleRange newVisibleRange) {
+    final DateTime start =
+        DateTime.fromMillisecondsSinceEpoch(newVisibleRange.minimum.toInt());
+    final DateTime end =
+        DateTime.fromMillisecondsSinceEpoch(newVisibleRange.maximum.toInt());
+    if (rangeController!.start != start) {
+      rangeController!.start = start;
+    }
+    if (rangeController!.end != end) {
+      rangeController!.end = end;
     }
   }
 
@@ -588,6 +697,9 @@ class RenderDateTimeAxis extends RenderChartAxis {
   @override
   DoubleRange updateAutoScrollingDelta(
       int scrollingDelta, DoubleRange actualRange, DoubleRange visibleRange) {
+    if (initialVisibleMaximum != null || initialVisibleMinimum != null) {
+      return visibleRange;
+    }
     final DateTimeIntervalType intervalType =
         autoScrollingDeltaType == DateTimeIntervalType.auto
             ? _visibleIntervalType
@@ -650,9 +762,13 @@ class RenderDateTimeAxis extends RenderChartAxis {
       DoubleRange range, num interval, Size availableSize) {
     if (minimum == null && maximum == null) {
       final ChartRangePadding padding = effectiveRangePadding();
-      if (padding == ChartRangePadding.additional) {
+      if (padding == ChartRangePadding.additional ||
+          padding == ChartRangePadding.additionalStart ||
+          padding == ChartRangePadding.additionalEnd) {
         _addAdditionalRange(range, interval.toInt());
-      } else if (padding == ChartRangePadding.round) {
+      } else if (padding == ChartRangePadding.round ||
+          padding == ChartRangePadding.roundStart ||
+          padding == ChartRangePadding.roundEnd) {
         _roundRange(range, interval.toInt());
       }
     }
@@ -702,8 +818,14 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startYear = startDate.year;
     final int endYear = endDate.year;
-    range.minimum = DateTime(startYear - interval).millisecondsSinceEpoch;
-    range.maximum = DateTime(endYear + interval).millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalStart) {
+      range.minimum = DateTime(startYear - interval).millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalEnd) {
+      range.maximum = DateTime(endYear + interval).millisecondsSinceEpoch;
+    }
   }
 
   void _addAdditionalMonth(DoubleRange range, int interval) {
@@ -713,12 +835,19 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startMonth = startDate.month;
     final int endMonth = endDate.month;
-    range.minimum =
-        DateTime(startDate.year, startMonth - interval).millisecondsSinceEpoch;
-    range.maximum =
-        // TODO(Natrayan): Revisit the end month calculation.
-        DateTime(endDate.year, endMonth + interval, endMonth == 2 ? 28 : 30)
-            .millisecondsSinceEpoch;
+
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalStart) {
+      range.minimum = DateTime(startDate.year, startMonth - interval)
+          .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalEnd) {
+      range.maximum =
+          // TODO(Natrayan): Revisit the end month calculation.
+          DateTime(endDate.year, endMonth + interval, endMonth == 2 ? 28 : 30)
+              .millisecondsSinceEpoch;
+    }
   }
 
   void _addAdditionalDays(DoubleRange range, int interval) {
@@ -728,11 +857,17 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startDay = startDate.day;
     final int endDay = endDate.day;
-    range.minimum =
-        DateTime(startDate.year, startDate.month, startDay - interval)
-            .millisecondsSinceEpoch;
-    range.maximum = DateTime(endDate.year, endDate.month, endDay + interval)
-        .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.additionalStart ||
+        rangePadding == ChartRangePadding.additional) {
+      range.minimum =
+          DateTime(startDate.year, startDate.month, startDay - interval)
+              .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalEnd) {
+      range.maximum = DateTime(endDate.year, endDate.month, endDay + interval)
+          .millisecondsSinceEpoch;
+    }
   }
 
   void _addAdditionalHours(DoubleRange range, int interval) {
@@ -742,12 +877,18 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startHour = ((startDate.hour / interval) * interval).toInt();
     final int endHour = endDate.hour + (startDate.hour - startHour);
-    range.minimum = DateTime(startDate.year, startDate.month, startDate.day,
-            startHour - interval)
-        .millisecondsSinceEpoch;
-    range.maximum =
-        DateTime(endDate.year, endDate.month, endDate.day, endHour + interval)
-            .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalStart) {
+      range.minimum = DateTime(startDate.year, startDate.month, startDate.day,
+              startHour - interval)
+          .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalEnd) {
+      range.maximum =
+          DateTime(endDate.year, endDate.month, endDate.day, endHour + interval)
+              .millisecondsSinceEpoch;
+    }
   }
 
   void _addAdditionalMinutes(DoubleRange range, int interval) {
@@ -757,12 +898,18 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startMinute = ((startDate.minute / interval) * interval).toInt();
     final int endMinute = endDate.minute + (startDate.minute - startMinute);
-    range.minimum = DateTime(startDate.year, startDate.month, startDate.day,
-            startDate.hour, startMinute - interval)
-        .millisecondsSinceEpoch;
-    range.maximum = DateTime(endDate.year, endDate.month, endDate.day,
-            endDate.hour, endMinute + interval)
-        .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.additionalStart ||
+        rangePadding == ChartRangePadding.additional) {
+      range.minimum = DateTime(startDate.year, startDate.month, startDate.day,
+              startDate.hour, startMinute - interval)
+          .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalEnd) {
+      range.maximum = DateTime(endDate.year, endDate.month, endDate.day,
+              endDate.hour, endMinute + interval)
+          .millisecondsSinceEpoch;
+    }
   }
 
   void _addAdditionalSeconds(DoubleRange range, int interval) {
@@ -772,12 +919,18 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startSecond = ((startDate.second / interval) * interval).toInt();
     final int endSecond = endDate.second + (startDate.second - startSecond);
-    range.minimum = DateTime(startDate.year, startDate.month, startDate.day,
-            startDate.hour, startDate.minute, startSecond - interval)
-        .millisecondsSinceEpoch;
-    range.maximum = DateTime(endDate.year, endDate.month, endDate.day,
-            endDate.hour, endDate.minute, endSecond + interval)
-        .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalStart) {
+      range.minimum = DateTime(startDate.year, startDate.month, startDate.day,
+              startDate.hour, startDate.minute, startSecond - interval)
+          .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalEnd) {
+      range.maximum = DateTime(endDate.year, endDate.month, endDate.day,
+              endDate.hour, endDate.minute, endSecond + interval)
+          .millisecondsSinceEpoch;
+    }
   }
 
   void _addAdditionalMilliseconds(DoubleRange range, int interval) {
@@ -789,24 +942,30 @@ class RenderDateTimeAxis extends RenderChartAxis {
         ((startDate.millisecond / interval) * interval).toInt();
     final int endMilliSecond =
         endDate.millisecond + (startDate.millisecond - startMilliSecond);
-    range.minimum = DateTime(
-            startDate.year,
-            startDate.month,
-            startDate.day,
-            startDate.hour,
-            startDate.minute,
-            startDate.second,
-            startMilliSecond - interval)
-        .millisecondsSinceEpoch;
-    range.maximum = DateTime(
-            endDate.year,
-            endDate.month,
-            endDate.day,
-            endDate.hour,
-            endDate.minute,
-            endDate.second,
-            endMilliSecond + interval)
-        .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalStart) {
+      range.minimum = DateTime(
+              startDate.year,
+              startDate.month,
+              startDate.day,
+              startDate.hour,
+              startDate.minute,
+              startDate.second,
+              startMilliSecond - interval)
+          .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.additional ||
+        rangePadding == ChartRangePadding.additionalEnd) {
+      range.maximum = DateTime(
+              endDate.year,
+              endDate.month,
+              endDate.day,
+              endDate.hour,
+              endDate.minute,
+              endDate.second,
+              endMilliSecond + interval)
+          .millisecondsSinceEpoch;
+    }
   }
 
   void _roundRange(DoubleRange range, int interval) {
@@ -851,9 +1010,15 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startYear = startDate.year;
     final int endYear = endDate.year;
-    range.minimum = DateTime(startYear, 0, 0).millisecondsSinceEpoch;
-    range.maximum =
-        DateTime(endYear, 11, 30, 23, 59, 59).millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundStart) {
+      range.minimum = DateTime(startYear, 0, 0).millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundEnd) {
+      range.maximum =
+          DateTime(endYear, 11, 30, 23, 59, 59).millisecondsSinceEpoch;
+    }
   }
 
   void _roundMonths(DoubleRange range, int interval) {
@@ -863,11 +1028,17 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startMonth = startDate.month;
     final int endMonth = endDate.month;
-    range.minimum =
-        DateTime(startDate.year, startMonth, 0).millisecondsSinceEpoch;
-    range.maximum = DateTime(endDate.year, endMonth,
-            DateTime(endDate.year, endDate.month, 0).day, 23, 59, 59)
-        .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundStart) {
+      range.minimum =
+          DateTime(startDate.year, startMonth, 0).millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundEnd) {
+      range.maximum = DateTime(endDate.year, endMonth,
+              DateTime(endDate.year, endDate.month, 0).day, 23, 59, 59)
+          .millisecondsSinceEpoch;
+    }
   }
 
   void _roundDays(DoubleRange range, int interval) {
@@ -877,10 +1048,16 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startDay = startDate.day;
     final int endDay = endDate.day;
-    range.minimum = DateTime(startDate.year, startDate.month, startDay)
-        .millisecondsSinceEpoch;
-    range.maximum = DateTime(endDate.year, endDate.month, endDay, 23, 59, 59)
-        .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundStart) {
+      range.minimum = DateTime(startDate.year, startDate.month, startDay)
+          .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundEnd) {
+      range.maximum = DateTime(endDate.year, endDate.month, endDay, 23, 59, 59)
+          .millisecondsSinceEpoch;
+    }
   }
 
   void _roundHours(DoubleRange range, int interval) {
@@ -889,12 +1066,18 @@ class RenderDateTimeAxis extends RenderChartAxis {
     final DateTime endDate =
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startHour = ((startDate.hour / interval) * interval).toInt();
-    range.minimum =
-        DateTime(startDate.year, startDate.month, startDate.day, startHour)
-            .millisecondsSinceEpoch;
-    range.maximum =
-        DateTime(endDate.year, endDate.month, endDate.day, startHour, 59, 59)
-            .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundStart) {
+      range.minimum =
+          DateTime(startDate.year, startDate.month, startDate.day, startHour)
+              .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundEnd) {
+      range.maximum =
+          DateTime(endDate.year, endDate.month, endDate.day, startHour, 59, 59)
+              .millisecondsSinceEpoch;
+    }
   }
 
   void _roundMinutes(DoubleRange range, int interval) {
@@ -904,12 +1087,18 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startMinute = ((startDate.minute / interval) * interval).toInt();
     final int endMinute = endDate.minute + (startDate.minute - startMinute);
-    range.minimum = DateTime(startDate.year, startDate.month, startDate.day,
-            startDate.hour, startMinute)
-        .millisecondsSinceEpoch;
-    range.maximum = DateTime(endDate.year, endDate.month, endDate.day,
-            endDate.hour, endMinute, 59)
-        .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundStart) {
+      range.minimum = DateTime(startDate.year, startDate.month, startDate.day,
+              startDate.hour, startMinute)
+          .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundEnd) {
+      range.maximum = DateTime(endDate.year, endDate.month, endDate.day,
+              endDate.hour, endMinute, 59)
+          .millisecondsSinceEpoch;
+    }
   }
 
   void _roundSeconds(DoubleRange range, int interval) {
@@ -919,12 +1108,18 @@ class RenderDateTimeAxis extends RenderChartAxis {
         DateTime.fromMillisecondsSinceEpoch(range.maximum.toInt());
     final int startSecond = ((startDate.second / interval) * interval).toInt();
     final int endSecond = endDate.second + (startDate.second - startSecond);
-    range.minimum = DateTime(startDate.year, startDate.month, startDate.day,
-            startDate.hour, startDate.minute, startSecond)
-        .millisecondsSinceEpoch;
-    range.maximum = DateTime(startDate.year, startDate.month, startDate.day,
-            startDate.hour, startDate.minute, endSecond)
-        .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundStart) {
+      range.minimum = DateTime(startDate.year, startDate.month, startDate.day,
+              startDate.hour, startDate.minute, startSecond)
+          .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundEnd) {
+      range.maximum = DateTime(startDate.year, startDate.month, startDate.day,
+              startDate.hour, startDate.minute, endSecond)
+          .millisecondsSinceEpoch;
+    }
   }
 
   void _roundMilliseconds(DoubleRange range, int interval) {
@@ -936,24 +1131,30 @@ class RenderDateTimeAxis extends RenderChartAxis {
         ((startDate.millisecond / interval) * interval).toInt();
     final int endMilliSecond =
         endDate.millisecond + (startDate.millisecond - startMilliSecond);
-    range.minimum = DateTime(
-            startDate.year,
-            startDate.month,
-            startDate.day,
-            startDate.hour,
-            startDate.minute,
-            startDate.second,
-            startMilliSecond)
-        .millisecondsSinceEpoch;
-    range.maximum = DateTime(endDate.year, endDate.month, endDate.day,
-            endDate.hour, endDate.minute, endDate.second, endMilliSecond)
-        .millisecondsSinceEpoch;
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundStart) {
+      range.minimum = DateTime(
+              startDate.year,
+              startDate.month,
+              startDate.day,
+              startDate.hour,
+              startDate.minute,
+              startDate.second,
+              startMilliSecond)
+          .millisecondsSinceEpoch;
+    }
+    if (rangePadding == ChartRangePadding.round ||
+        rangePadding == ChartRangePadding.roundEnd) {
+      range.maximum = DateTime(endDate.year, endDate.month, endDate.day,
+              endDate.hour, endDate.minute, endDate.second, endMilliSecond)
+          .millisecondsSinceEpoch;
+    }
   }
 
   @override
   void generateVisibleLabels() {
     hasTrimmedAxisLabel = false;
-    if (visibleRange == null) {
+    if (visibleRange == null || visibleInterval == 0) {
       return;
     }
 
@@ -973,8 +1174,8 @@ class RenderDateTimeAxis extends RenderChartAxis {
         continue;
       }
 
-      final DateFormat niceDateFormat =
-          dateFormat ?? _niceDateFormat(current, previous.toInt());
+      final DateFormat niceDateFormat = dateFormat ??
+          dateTimeAxisLabelFormat(this, current, previous.toInt());
       String text = niceDateFormat
           .format(DateTime.fromMillisecondsSinceEpoch(current.toInt()));
       if (labelFormat != null && labelFormat != '') {
@@ -1022,6 +1223,9 @@ class RenderDateTimeAxis extends RenderChartAxis {
       }
       current = _nextDate(current, visibleInterval, visibleIntervalType)
           .millisecondsSinceEpoch;
+      if (previous == current) {
+        return;
+      }
     }
 
     super.generateVisibleLabels();
@@ -1149,73 +1353,6 @@ class RenderDateTimeAxis extends RenderChartAxis {
       }
     }
     return date;
-  }
-
-  DateFormat _niceDateFormat([num? current, int? previous]) {
-    final bool notDoubleInterval =
-        (interval != null && interval! % 1 == 0) || interval == null;
-    switch (visibleIntervalType) {
-      case DateTimeIntervalType.years:
-        return notDoubleInterval ? DateFormat.y() : DateFormat.MMMd();
-
-      case DateTimeIntervalType.months:
-        return (visibleRange!.minimum == current || current == previous!)
-            ? _firstLabelFormat()
-            : _normalDateFormat(current, previous);
-
-      case DateTimeIntervalType.days:
-        return (visibleRange!.minimum == current || current == previous!)
-            ? _firstLabelFormat()
-            : _normalDateFormat(current, previous);
-
-      case DateTimeIntervalType.hours:
-        return DateFormat.j();
-
-      case DateTimeIntervalType.minutes:
-        return DateFormat.Hm();
-
-      case DateTimeIntervalType.seconds:
-        return DateFormat.ms();
-
-      case DateTimeIntervalType.milliseconds:
-        return DateFormat('ss.SSS');
-
-      case DateTimeIntervalType.auto:
-        return DateFormat();
-    }
-  }
-
-  DateFormat _firstLabelFormat() {
-    late DateFormat format;
-    if (visibleIntervalType == DateTimeIntervalType.months) {
-      format = DateFormat('yyy MMM');
-    } else if (visibleIntervalType == DateTimeIntervalType.days) {
-      format = DateFormat.MMMd();
-    } else if (visibleIntervalType == DateTimeIntervalType.minutes) {
-      format = DateFormat.Hm();
-    }
-    return format;
-  }
-
-  // TODO(VijayakumarM): Optimize it.
-  DateFormat _normalDateFormat(num? current, int? previousLabel) {
-    final DateTime minimum =
-        DateTime.fromMillisecondsSinceEpoch(current!.toInt());
-    final DateTime maximum =
-        DateTime.fromMillisecondsSinceEpoch(previousLabel!);
-    late DateFormat format;
-    final bool isIntervalDecimal = visibleInterval % 1 == 0;
-    if (visibleIntervalType == DateTimeIntervalType.months) {
-      format = minimum.year == maximum.year
-          ? (isIntervalDecimal ? DateFormat.MMM() : DateFormat.MMMd())
-          : DateFormat('yyy MMM');
-    } else if (visibleIntervalType == DateTimeIntervalType.days) {
-      format = minimum.month != maximum.month
-          ? (isIntervalDecimal ? DateFormat.MMMd() : DateFormat.MEd())
-          : DateFormat.d();
-    }
-
-    return format;
   }
 
   @override

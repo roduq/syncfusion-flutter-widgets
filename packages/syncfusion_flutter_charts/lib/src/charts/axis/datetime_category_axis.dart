@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -49,6 +51,8 @@ class DateTimeCategoryAxis extends ChartAxis {
     super.majorGridLines,
     super.labelStyle,
     super.plotOffset,
+    super.plotOffsetStart,
+    super.plotOffsetEnd,
     super.initialZoomFactor,
     super.initialZoomPosition,
     super.interactiveTooltip,
@@ -79,7 +83,10 @@ class DateTimeCategoryAxis extends ChartAxis {
     super.autoScrollingMode,
     super.axisLabelFormatter,
     this.onRendererCreated,
-  });
+  }) : assert(
+            (initialVisibleMaximum == null && initialVisibleMinimum == null) ||
+                autoScrollingDelta == null,
+            'Both properties have the same behavior to display the visible data points, use any one of the properties');
 
   /// Formats the date-time category axis labels.
   ///
@@ -172,40 +179,113 @@ class DateTimeCategoryAxis extends ChartAxis {
   /// ```
   final DateTime? maximum;
 
-  /// The minimum visible value of the axis.
-  ///
-  /// The axis will start from this date and data points below this value will
-  /// not be rendered initially. Further those data points can be viewed by
-  /// panning from left to right direction.
+  /// The minimum visible value of the axis. The axis is rendered from this value initially, and
+  /// it applies only during load time. The value will not be updated when zooming or panning.
   ///
   /// Defaults to `null`.
+  ///
   /// ```dart
   /// Widget build(BuildContext context) {
   ///    return Container(
   ///        child: SfCartesianChart(
-  ///           primaryXAxis:
-  ///             DateTimeCategoryAxis(initialVisibleMinimum: DateTime(2000)),
+  ///           primaryYAxis: DateTimeCategoryAxis(initialVisibleMinimum: DateTime(2019)),
   ///        )
   ///    );
   /// }
   /// ```
+  ///
+  /// Use the [onRendererCreated] callback, as shown in the code below, to update the visible
+  /// minimum value dynamically.
+  ///
+  /// ```dart
+  /// DateTimeCategoryAxisController? axisController;
+  ///
+  /// @override
+  /// Widget build(BuildContext context) {
+  ///   return Scaffold(
+  ///     body: Column(
+  ///       children: [
+  ///         SfCartesianChart(
+  ///           primaryXAxis: DateTimeCategoryAxis(
+  ///             initialVisibleMinimum: DateTime(2019),
+  ///             onRendererCreated: (DateTimeCategoryAxisController controller) {
+  ///               axisController = controller;
+  ///             },
+  ///           ),
+  ///           series: <CartesianSeries<SalesData, DateTime>>[
+  ///             LineSeries<SalesData, DateTime>(
+  ///               dataSource: data,
+  ///               xValueMapper: (SalesData sales, _) => sales.year,
+  ///               yValueMapper: (SalesData sales, _) => sales.sales,
+  ///             ),
+  ///           ],
+  ///         ),
+  ///         TextButton(
+  ///           onPressed: () {
+  ///             if (axisController != null) {
+  ///              axisController!.visibleMinimum = DateTime(2017);
+  ///            }
+  ///           },
+  ///           child: const Text('Update Axis Range'),
+  ///         ),
+  ///       ],
+  ///     ),
+  ///   );
+  /// }
+  /// ```
   final DateTime? initialVisibleMinimum;
 
-  /// The maximum visible value of the axis.
-  ///
-  /// The axis will end at this date and data points above this value will
-  /// not be rendered initially. Further those data points can be viewed by
-  /// panning from right to left direction.
+  /// The maximum visible value of the axis. The axis is rendered from this value initially, and
+  /// it applies only during load time. The value will not be updated when zooming or panning.
   ///
   /// Defaults to `null`.
+  ///
   /// ```dart
   /// Widget build(BuildContext context) {
   ///    return Container(
   ///        child: SfCartesianChart(
-  ///          primaryXAxis:
-  ///           DateTimeCategoryAxis(initialVisibleMaximum: DateTime(2019)),
-  ///        )
-  ///    );
+  ///           primaryYAxis: DateTimeCategoryAxis(initialVisibleMaximum: DateTime(2020)),
+  ///        ));
+  /// }
+  /// ```
+  ///
+  /// Use the [onRendererCreated] callback, as shown in the code below, to update the visible
+  /// maximum value dynamically
+  ///
+  /// ```dart
+  /// DateTimeCategoryAxisController? axisController;
+  ///
+  /// @override
+  /// Widget build(BuildContext context) {
+  ///   return Scaffold(
+  ///     body: Column(
+  ///       children: [
+  ///         SfCartesianChart(
+  ///           primaryXAxis: DateTimeAxis(
+  ///             initialVisibleMaximum: DateTime(2020),
+  ///             onRendererCreated: (DateTimeCategoryAxisController controller) {
+  ///               axisController = controller;
+  ///             },
+  ///           ),
+  ///           series: <CartesianSeries<SalesData, DateTime>>[
+  ///             LineSeries<SalesData, DateTime>(
+  ///               dataSource: data,
+  ///               xValueMapper: (SalesData sales, _) => sales.year,
+  ///               yValueMapper: (SalesData sales, _) => sales.sales,
+  ///             ),
+  ///           ],
+  ///         ),
+  ///         TextButton(
+  ///           onPressed: () {
+  ///             if (axisController != null) {
+  ///              axisController!.visibleMaximum = DateTime(2024);
+  ///            }
+  ///           },
+  ///           child: const Text('Update Axis Range'),
+  ///         ),
+  ///       ],
+  ///     ),
+  ///   );
   /// }
   /// ```
   final DateTime? initialVisibleMaximum;
@@ -455,10 +535,17 @@ class RenderDateTimeCategoryAxis extends RenderChartAxis {
 
   void _handleRangeControllerChange() {
     assert(rangeController != null);
-    assert(rangeController!.start is DateTime);
-    assert(rangeController!.end is DateTime);
-    _updateVisibleMinMax(
-        min: rangeController!.start, max: rangeController!.end);
+    dynamic start = rangeController!.start;
+    dynamic end = rangeController!.end;
+    if (rangeController!.start is! DateTime) {
+      start = DateTime.fromMillisecondsSinceEpoch(
+          labels[(rangeController!.start as num).toInt()]);
+    }
+    if (rangeController!.end is! DateTime) {
+      end = DateTime.fromMillisecondsSinceEpoch(
+          labels[(rangeController!.end as num).toInt()]);
+    }
+    _updateVisibleMinMax(min: start, max: end);
   }
 
   void _updateVisibleMinMax({DateTime? min, DateTime? max}) {
@@ -472,22 +559,6 @@ class RenderDateTimeCategoryAxis extends RenderChartAxis {
 
   @override
   DoubleRange calculateActualRange() {
-    labels.clear();
-    for (final AxisDependent dependent in dependents) {
-      if (dependent is CartesianSeriesRenderer) {
-        if (dependent.controller.isVisible) {
-          final List actualXValues = dependent.xRawValues;
-          final int actualXValuesLength = actualXValues.length;
-          for (int i = 0; i < actualXValuesLength; i++) {
-            final DateTime date = actualXValues[i] as DateTime;
-            if (!labels.contains(date.millisecondsSinceEpoch)) {
-              labels.add(date.millisecondsSinceEpoch);
-            }
-          }
-        }
-      }
-    }
-
     if (minimum != null && maximum != null) {
       return DoubleRange(
           effectiveValue(minimum)!, effectiveValue(maximum, needMin: false)!);
@@ -509,6 +580,16 @@ class RenderDateTimeCategoryAxis extends RenderChartAxis {
   }
 
   @override
+  DoubleRange updateAutoScrollingDelta(
+      int scrollingDelta, DoubleRange actualRange, DoubleRange visibleRange) {
+    if (initialVisibleMaximum != null || initialVisibleMinimum != null) {
+      return visibleRange;
+    }
+    return super
+        .updateAutoScrollingDelta(scrollingDelta, actualRange, visibleRange);
+  }
+
+  @override
   DoubleRange defaultRange() => DoubleRange.zero();
 
   @override
@@ -525,11 +606,13 @@ class RenderDateTimeCategoryAxis extends RenderChartAxis {
         _visibleIntervalType = DateTimeIntervalType.days;
       }
 
-      return interval ?? super.calculateNiceInterval(delta, availableSize);
+      return interval ??
+          max(1, super.calculateNiceInterval(delta, availableSize));
     }
 
     _visibleIntervalType = intervalType;
-    return interval ?? super.calculateNiceInterval(delta, availableSize);
+    return interval ??
+        max(1, super.calculateNiceInterval(delta, availableSize));
   }
 
   num _calculateIntervalAndType(num minimum, num maximum, Size availableSize) {
@@ -663,7 +746,7 @@ class RenderDateTimeCategoryAxis extends RenderChartAxis {
   @override
   void generateVisibleLabels() {
     hasTrimmedAxisLabel = false;
-    if (visibleRange == null) {
+    if (visibleRange == null || visibleInterval == 0) {
       return;
     }
 
@@ -681,8 +764,8 @@ class RenderDateTimeCategoryAxis extends RenderChartAxis {
     final num visibleMaximum = visibleRange!.maximum;
     num current = visibleMinimum.ceil();
     num previous = current;
-    final DateFormat niceDateTimeFormat =
-        dateFormat ?? _niceDateFormat(current, previous.toInt());
+    final DateFormat niceDateTimeFormat = dateFormat ??
+        dateTimeCategoryAxisLabelFormat(this, current, previous.toInt());
     while (current <= visibleMaximum) {
       if (current < visibleMinimum ||
           !effectiveVisibleRange!.contains(current)) {
@@ -748,73 +831,6 @@ class RenderDateTimeCategoryAxis extends RenderChartAxis {
     }
 
     super.generateVisibleLabels();
-  }
-
-  DateFormat _niceDateFormat([num? current, int? previous]) {
-    final bool notDoubleInterval =
-        (interval != null && interval! % 1 == 0) || interval == null;
-    switch (visibleIntervalType) {
-      case DateTimeIntervalType.years:
-        return notDoubleInterval ? DateFormat.y() : DateFormat.MMMd();
-
-      case DateTimeIntervalType.months:
-        return (visibleRange!.minimum == current || current == previous!)
-            ? _firstLabelFormat()
-            : _normalDateFormat(current, previous);
-
-      case DateTimeIntervalType.days:
-        return (visibleRange!.minimum == current || current == previous!)
-            ? _firstLabelFormat()
-            : _normalDateFormat(current, previous);
-
-      case DateTimeIntervalType.hours:
-        return DateFormat.j();
-
-      case DateTimeIntervalType.minutes:
-        return DateFormat.Hm();
-
-      case DateTimeIntervalType.seconds:
-        return DateFormat.ms();
-
-      case DateTimeIntervalType.milliseconds:
-        return DateFormat('ss.SSS');
-
-      case DateTimeIntervalType.auto:
-        return DateFormat();
-    }
-  }
-
-  DateFormat _firstLabelFormat() {
-    late DateFormat format;
-    if (visibleIntervalType == DateTimeIntervalType.months) {
-      format = DateFormat('yyy MMM');
-    } else if (visibleIntervalType == DateTimeIntervalType.days) {
-      format = DateFormat.MMMd();
-    } else if (visibleIntervalType == DateTimeIntervalType.minutes) {
-      format = DateFormat.Hm();
-    }
-    return format;
-  }
-
-  // TODO(VijayakumarM): Optimize it.
-  DateFormat _normalDateFormat(num? current, int? previousLabel) {
-    final DateTime minimum =
-        DateTime.fromMillisecondsSinceEpoch(current!.toInt());
-    final DateTime maximum =
-        DateTime.fromMillisecondsSinceEpoch(previousLabel!);
-    late DateFormat format;
-    final bool isIntervalDecimal = visibleInterval % 1 == 0;
-    if (visibleIntervalType == DateTimeIntervalType.months) {
-      format = minimum.year == maximum.year
-          ? (isIntervalDecimal ? DateFormat.MMM() : DateFormat.MMMd())
-          : DateFormat('yyy MMM');
-    } else if (visibleIntervalType == DateTimeIntervalType.days) {
-      format = minimum.month != maximum.month
-          ? (isIntervalDecimal ? DateFormat.MMMd() : DateFormat.MEd())
-          : DateFormat.d();
-    }
-
-    return format;
   }
 
   @override
@@ -1062,6 +1078,34 @@ class RenderDateTimeCategoryAxis extends RenderChartAxis {
       }
     }
     return index;
+  }
+
+  // During sorting, always keep xValues as linear data.
+  void updateXValues() {
+    labels.clear();
+    for (final AxisDependent dependent in dependents) {
+      if (dependent is CartesianSeriesRenderer &&
+          dependent.controller.isVisible) {
+        final List xRawValues = dependent.xRawValues;
+        final int length = xRawValues.length;
+        if (length > 0) {
+          const int minValue = 0;
+          int maxValue = 0;
+          for (int i = 0; i < length; i++) {
+            final int rawX = (xRawValues[i] as DateTime).millisecondsSinceEpoch;
+            if (!labels.contains(rawX)) {
+              labels.add(rawX);
+            }
+
+            final int index = labels.indexOf(rawX);
+            dependent.xValues[i] = index;
+            maxValue = max(maxValue, index);
+          }
+          dependent.xMin = minValue;
+          dependent.xMax = maxValue;
+        }
+      }
+    }
   }
 
   @override

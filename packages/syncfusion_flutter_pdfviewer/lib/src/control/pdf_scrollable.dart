@@ -1,5 +1,3 @@
-// ignore_for_file: use_if_null_to_convert_nulls_to_bools
-
 import 'dart:async';
 import 'dart:ui';
 
@@ -19,6 +17,7 @@ typedef OffsetChangedCallback = void Function(Offset offset);
 class PdfScrollable extends StatefulWidget {
   /// Constructor for PdfScrollable.
   const PdfScrollable(
+      this.transformationController,
       this.canShowPaginationDialog,
       this.canShowScrollStatus,
       this.canShowScrollHead,
@@ -41,9 +40,13 @@ class PdfScrollable extends StatefulWidget {
       this.isBookmarkViewOpen,
       this.textDirection,
       this.child,
+      this.initiateTileRendering,
       {Key? key,
       this.onDoubleTap})
       : super(key: key);
+
+  /// Transformation controller of PdfViewer.
+  final TransformationController transformationController;
 
   /// Indicates whether page navigation dialog must be shown or not.
   final bool canShowPaginationDialog;
@@ -115,6 +118,9 @@ class PdfScrollable extends StatefulWidget {
   ///A direction of text flow.
   final TextDirection textDirection;
 
+  /// Callback to initiate tile rendering.
+  final VoidCallback? initiateTileRendering;
+
   @override
   PdfScrollableState createState() => PdfScrollableState();
 }
@@ -154,7 +160,7 @@ class PdfScrollableState extends State<PdfScrollable> {
   @override
   void initState() {
     super.initState();
-    _transformationController = TransformationController();
+    _transformationController = widget.transformationController;
     currentOffset = Offset.zero;
     currentZoomLevel = 1;
     if (widget.pdfViewerController.zoomLevel > 1) {
@@ -166,7 +172,6 @@ class PdfScrollableState extends State<PdfScrollable> {
 
   @override
   void dispose() {
-    _transformationController.dispose();
     _scrollTimer?.cancel();
     _scrollTimer = null;
     super.dispose();
@@ -209,6 +214,7 @@ class PdfScrollableState extends State<PdfScrollable> {
       onInteractionEnd: _handleInteractionEnd,
       transformationController: _transformationController,
       onPdfOffsetChanged: _handlePdfOffsetChanged,
+      initiateTileRendering: widget.initiateTileRendering,
       key: scrollHeadStateKey,
     );
   }
@@ -301,6 +307,8 @@ class PdfScrollableState extends State<PdfScrollable> {
         isZoomChanged = true;
       });
     }
+
+    widget.initiateTileRendering?.call();
   }
 
   ///Triggers when scrolling performed by touch pad.
@@ -332,6 +340,7 @@ class PdfScrollableState extends State<PdfScrollable> {
     xOffset ??= currentOffset.dx;
     yOffset ??= currentOffset.dy;
     _handlePdfOffsetChanged(Offset(xOffset, yOffset));
+    widget.initiateTileRendering?.call();
   }
 
   /// Handles PDF offset changed and updates the matrix translation based on it.
@@ -354,7 +363,7 @@ class PdfScrollableState extends State<PdfScrollable> {
               widget.pdfViewerController.zoomLevel);
       offset = Offset(
           offset.dx.clamp(
-              _setZoomLevel == true ? -widthFactor : 0, widthFactor.abs()),
+              (_setZoomLevel ?? false) ? -widthFactor : 0, widthFactor.abs()),
           offset.dy.clamp(
               0,
               (widget.pdfDimension.height -
@@ -383,6 +392,9 @@ class PdfScrollableState extends State<PdfScrollable> {
 
   /// Set the pixel in the matrix.
   void _setPixel(Offset offset) {
+    if (!mounted) {
+      return;
+    }
     final double widthFactor = widget.pdfDimension.width -
         (widget.viewportDimension.width / widget.pdfViewerController.zoomLevel);
     offset = Offset(
@@ -406,7 +418,7 @@ class PdfScrollableState extends State<PdfScrollable> {
   /// Force the jump without restriction
   void forcePixels(Offset offset, {bool? isZoomInitiated}) {
     //  add post frame restricted ,if the set scaling is progress
-    if (isZoomInitiated == true) {
+    if (isZoomInitiated ?? false) {
       _setPixel(offset);
     } else {
       // add post frame which is jumped once the layout is changed.
@@ -443,17 +455,37 @@ class PdfScrollableState extends State<PdfScrollable> {
   /// Retrieves the page number based on the offset of the page.
   int getPageNumber(double offset) {
     int pageNumber = 0;
-    for (int i = 1; i <= widget.pdfViewerController.pageCount; i++) {
-      if (i == widget.pdfViewerController.pageCount ||
-          offset.round() >= widget.maxScrollExtent.round()) {
-        pageNumber = widget.pdfViewerController.pageCount;
-        break;
-      } else if (offset.round() >= widget.pdfPages[i]!.pageOffset.round() &&
-          offset.round() < widget.pdfPages[i + 1]!.pageOffset.round()) {
-        pageNumber = i;
-        break;
-      } else {
-        continue;
+    if (widget.textDirection == TextDirection.rtl &&
+        widget.scrollDirection == PdfScrollDirection.horizontal) {
+      for (int i = 1; i <= widget.pdfViewerController.pageCount; i++) {
+        if (i == widget.pdfViewerController.pageCount || offset.round() <= 0) {
+          pageNumber = widget.pdfViewerController.pageCount;
+          break;
+        } else if ((offset.round() + widget.viewportDimension.width.round()) <=
+                (widget.pdfPages[i]!.pageOffset.round() +
+                    widget.pdfPages[i]!.pageSize.width.round()) &&
+            (offset.round() + widget.viewportDimension.width.round()) >
+                (widget.pdfPages[i + 1]!.pageOffset.round() +
+                    widget.pdfPages[i + 1]!.pageSize.width.round())) {
+          pageNumber = i;
+          break;
+        } else {
+          continue;
+        }
+      }
+    } else {
+      for (int i = 1; i <= widget.pdfViewerController.pageCount; i++) {
+        if (i == widget.pdfViewerController.pageCount ||
+            offset.round() >= widget.maxScrollExtent.round()) {
+          pageNumber = widget.pdfViewerController.pageCount;
+          break;
+        } else if (offset.round() >= widget.pdfPages[i]!.pageOffset.round() &&
+            offset.round() < widget.pdfPages[i + 1]!.pageOffset.round()) {
+          pageNumber = i;
+          break;
+        } else {
+          continue;
+        }
       }
     }
     return pageNumber;

@@ -92,10 +92,9 @@ String segmentOverflowTrimmedText(
         if (text == '') {
           break;
         }
-        if (text.length > minCharacterLength)
-          text = addEllipse(text, text.length, ellipse,
-              isRtl: false); // TODO(Lavanya): Recheck here.
-        else {
+        if (text.length > minCharacterLength) {
+          text = addEllipse(text, text.length, ellipse, isRtl: false);
+        } else {
           text = '';
           break;
         }
@@ -193,15 +192,14 @@ bool _isInsideSegment(
 Color findThemeColor(CircularSeriesRenderer seriesRenderer,
     CircularChartPoint point, DataLabelSettings dataLabelSettings) {
   // TODO(Lavanya): Recheck here.
+  final Color dataLabelBackgroundColor =
+      seriesRenderer.parent!.themeData!.colorScheme.surface;
   if (dataLabelSettings.color != null) {
     return dataLabelSettings.color!;
   } else {
     return (dataLabelSettings.useSeriesColor
         ? point.fill
-        : (seriesRenderer.parent!.backgroundColor ??
-            (seriesRenderer.chartThemeData?.brightness == Brightness.light
-                ? Colors.white
-                : Colors.black)));
+        : (seriesRenderer.parent!.backgroundColor ?? dataLabelBackgroundColor));
   }
 }
 
@@ -483,9 +481,9 @@ void shiftCircularDataLabels(CircularSeriesRenderer seriesRenderer,
               margin,
               shiftedConnectorPath,
               endPoint,
-              point.dataLabelSize,
-              // To avoid the extra padding added to the exact template size.
-              null)!;
+              point.dataLabelSize)!;
+        } else {
+          point.trimmedText = null;
         }
         point.labelLocation = labelLocation;
         dataLabelPositioned.offset = labelLocation;

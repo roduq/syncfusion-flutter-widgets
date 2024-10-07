@@ -2,19 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_maps/maps.dart';
 
 void main() {
-  return runApp(MapsApp());
+  return runApp(const MapsApp());
 }
 
 /// This widget will be the root of application.
 class MapsApp extends StatelessWidget {
+  const MapsApp({super.key});
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return const MaterialApp(
       title: 'Maps Demo',
-      theme: ThemeData(
-        useMaterial3: false,
-      ),
-      home: const MyHomePage(),
+      home: MyHomePage(),
     );
   }
 }

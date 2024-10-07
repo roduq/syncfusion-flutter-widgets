@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_core/core.dart';
 
 import '../axis/axis.dart';
+import '../behaviors/trackball.dart';
 import '../common/chart_point.dart';
 import '../common/core_tooltip.dart';
 import '../common/marker.dart';
 import '../interactions/tooltip.dart';
-import '../interactions/trackball.dart';
 import '../utils/constants.dart';
 import '../utils/enum.dart';
 import '../utils/helper.dart';
@@ -101,6 +101,18 @@ class FastLineSeriesRenderer<T, D> extends XyDataSeriesRenderer<T, D>
       .._yValues = yValues;
   }
 
+  @override
+  int dataPointIndex(Offset position, ChartSegment segment) {
+    final FastLineSegment fastLineSegment = segment as FastLineSegment<T, D>;
+    final int nearestPointIndex =
+        fastLineSegment._findNearestPoint(fastLineSegment.points, position);
+    final int pointIndex = fastLineSegment._drawIndexes[nearestPointIndex];
+    if (pointIndex != -1) {
+      return super.actualPointIndex(pointIndex);
+    }
+    return pointIndex;
+  }
+
   /// Creates a segment for a data point in the series.
   @override
   FastLineSegment<T, D> createSegment() => FastLineSegment<T, D>();
@@ -115,50 +127,10 @@ class FastLineSeriesRenderer<T, D> extends XyDataSeriesRenderer<T, D>
   }
 
   @override
-  ShapeMarkerType effectiveLegendIconType() => dashArray != null
-      ? ShapeMarkerType.fastLineSeriesWithDashArray
-      : ShapeMarkerType.fastLineSeries;
-
-  @override
-  List<ChartSegment> contains(Offset position) {
-    if (animationController != null && animationController!.isAnimating) {
-      return <ChartSegment>[];
-    }
-    final List<ChartSegment> segmentCollection = <ChartSegment>[];
-    int index = 0;
-    double delta = 0;
-    num? nearPointX;
-    num? nearPointY;
-    for (final ChartSegment segment in segments) {
-      if (segment is FastLineSegment<T, D>) {
-        nearPointX ??= segment.series.xValues[0];
-        nearPointY ??= segment.series.yAxis!.visibleRange!.minimum;
-        final Rect rect = segment.series.paintBounds;
-
-        final num touchXValue =
-            segment.series.xAxis!.pixelToPoint(rect, position.dx, position.dy);
-        final num touchYValue =
-            segment.series.yAxis!.pixelToPoint(rect, position.dx, position.dy);
-        final double curX = segment.series.xValues[index].toDouble();
-        final double curY = segment.series.yValues[index].toDouble();
-        if (delta == touchXValue - curX) {
-          if ((touchYValue - curY).abs() > (touchYValue - nearPointY).abs()) {
-            segmentCollection.clear();
-          }
-          segmentCollection.add(segment);
-        } else if ((touchXValue - curX).abs() <=
-            (touchXValue - nearPointX).abs()) {
-          nearPointX = curX;
-          nearPointY = curY;
-          delta = touchXValue - curX;
-          segmentCollection.clear();
-          segmentCollection.add(segment);
-        }
-      }
-      index++;
-    }
-    return segmentCollection;
-  }
+  ShapeMarkerType effectiveLegendIconType() =>
+      dashArray != null && !dashArray!.every((double value) => value <= 0)
+          ? ShapeMarkerType.fastLineSeriesWithDashArray
+          : ShapeMarkerType.fastLineSeries;
 
   @override
   void onPaint(PaintingContext context, Offset offset) {
@@ -233,7 +205,7 @@ class FastLineSegment<T, D> extends ChartSegment {
   void transformValues() {
     points.clear();
     _drawIndexes.clear();
-    if (series.hasLinearData) {
+    if (series.canFindLinearVisibleIndexes) {
       _linearPoints();
     } else {
       _nonLinearPoints();
@@ -260,7 +232,7 @@ class FastLineSegment<T, D> extends ChartSegment {
     final double startYValue = transformY(startX, startY);
 
     points.add(Offset(startXValue, startYValue));
-    _drawIndexes.add(0);
+    _drawIndexes.add(start);
 
     num previousX = startX;
     num previousY = startY;
@@ -314,6 +286,10 @@ class FastLineSegment<T, D> extends ChartSegment {
     final num startY = _yValues[0];
     num previousX = startX.isNaN ? 0 : startX;
     num previousY = startY.isNaN ? 0 : startY;
+
+    points.add(Offset(transformX(startX, startY), transformY(startX, startY)));
+    _drawIndexes.add(0);
+
     for (final int i in visibleIndexes) {
       num currentX = _xValues[i];
       if (currentX.isNaN) {
@@ -348,9 +324,10 @@ class FastLineSegment<T, D> extends ChartSegment {
 
   @override
   bool contains(Offset position) {
-    for (int i = 0; i < points.length; i++) {
-      if (Rect.fromCenter(
-              center: points[i], width: tooltipPadding, height: tooltipPadding)
+    final MarkerSettings marker = series.markerSettings;
+    final int length = points.length;
+    for (int i = 0; i < length; i++) {
+      if (tooltipTouchBounds(points[i], marker.width, marker.height)
           .contains(position)) {
         return true;
       }
@@ -368,6 +345,11 @@ class FastLineSegment<T, D> extends ChartSegment {
 
   @override
   TooltipInfo? tooltipInfo({Offset? position, int? pointIndex}) {
+    if (points.isEmpty) {
+      return null;
+    }
+
+    pointDistance = series.markerSettings.width / 2;
     pointIndex ??= _findNearestChartPointIndex(points, position!);
     if (pointIndex != -1) {
       final Offset position = points[pointIndex];
@@ -409,22 +391,26 @@ class FastLineSegment<T, D> extends ChartSegment {
   }
 
   @override
-  TrackballInfo? trackballInfo(Offset position) {
+  TrackballInfo? trackballInfo(Offset position, int pointIndex) {
     final int nearestPointIndex = _findNearestPoint(points, position);
     if (nearestPointIndex != -1) {
-      final Offset position = points[nearestPointIndex];
-      if (position.isNaN) {
+      final Offset preferredPos = points[nearestPointIndex];
+      if (preferredPos.isNaN) {
         return null;
       }
 
       final int actualPointIndex = _drawIndexes[nearestPointIndex];
       final CartesianChartPoint<D> chartPoint = _chartPoint(actualPointIndex);
       return ChartTrackballInfo<T, D>(
-        position: points[nearestPointIndex],
+        position: preferredPos,
         point: chartPoint,
         series: series,
-        pointIndex: actualPointIndex,
         seriesIndex: series.index,
+        segmentIndex: currentSegmentIndex,
+        pointIndex: actualPointIndex,
+        text: series.trackballText(chartPoint, series.name),
+        header: series.tooltipHeaderText(chartPoint),
+        color: fillPaint.color,
       );
     }
     return null;
@@ -435,7 +421,8 @@ class FastLineSegment<T, D> extends ChartSegment {
     num? nearPointX;
     num? nearPointY;
     int? pointIndex;
-    for (int i = 0; i < points.length; i++) {
+    final int length = points.length;
+    for (int i = 0; i < length; i++) {
       nearPointX ??= series.isTransposed
           ? series.xAxis!.visibleRange!.minimum
           : points[0].dx;
@@ -497,7 +484,7 @@ class FastLineSegment<T, D> extends ChartSegment {
   /// Draws segment in series bounds.
   @override
   void onPaint(Canvas canvas) {
-    if (points == null || points.isEmpty) {
+    if (points.isEmpty) {
       return;
     }
 

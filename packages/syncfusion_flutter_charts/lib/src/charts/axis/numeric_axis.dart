@@ -46,6 +46,8 @@ class NumericAxis extends ChartAxis {
     super.edgeLabelPlacement,
     super.labelStyle,
     super.plotOffset,
+    super.plotOffsetStart,
+    super.plotOffsetEnd,
     super.initialZoomFactor,
     super.initialZoomPosition,
     super.enableAutoIntervalOnZooming,
@@ -74,7 +76,10 @@ class NumericAxis extends ChartAxis {
     super.multiLevelLabelStyle,
     super.axisLabelFormatter,
     this.onRendererCreated,
-  });
+  }) : assert(
+            (initialVisibleMaximum == null && initialVisibleMinimum == null) ||
+                autoScrollingDelta == null,
+            'Both properties have the same behavior to display the visible data points, use any one of the properties');
 
   /// Formats the numeric axis labels.
   ///
@@ -143,9 +148,8 @@ class NumericAxis extends ChartAxis {
   /// ```
   final double? maximum;
 
-  /// The minimum visible value of the axis.
-  ///
-  /// The axis will be rendered from this value initially.
+  /// The minimum visible value of the axis. The axis is rendered from this value initially, and
+  /// it applies only during load time. The value will not be updated when zooming or panning.
   ///
   /// Defaults to `null`.
   ///
@@ -156,13 +160,54 @@ class NumericAxis extends ChartAxis {
   ///           primaryXAxis: NumericAxis(initialVisibleMinimum: 0),
   ///        )
   ///    );
-  ///}
-  ///```
+  /// }
+  /// ```
+  ///
+  /// Use the [onRendererCreated] callback, as shown in the code below, to update the visible
+  /// minimum value dynamically.
+  ///
+  /// ```dart
+  /// NumericAxisController? axisController;
+  ///
+  /// @override
+  /// Widget build(BuildContext context) {
+  ///   return Scaffold(
+  ///     body: Column(
+  ///       children: [
+  ///         SfCartesianChart(
+  ///           primaryXAxis: NumericAxis(
+  ///             initialVisibleMinimum: 0,
+  ///             initialVisibleMaximum: 100,
+  ///             onRendererCreated: (NumericAxisController controller) {
+  ///               axisController = controller;
+  ///             },
+  ///           ),
+  ///           series: <CartesianSeries<SalesData, num>>[
+  ///             LineSeries<SalesData, num>(
+  ///               dataSource: data,
+  ///               xValueMapper: (SalesData sales, _) => sales.year,
+  ///               yValueMapper: (SalesData sales, _) => sales.sales,
+  ///             ),
+  ///           ],
+  ///         ),
+  ///         TextButton(
+  ///           onPressed: () {
+  ///             if (axisController != null) {
+  ///              axisController!.visibleMinimum = 30;
+  ///              axisController!.visibleMaximum = 70;
+  ///            }
+  ///           },
+  ///           child: const Text('Update Axis Range'),
+  ///         ),
+  ///       ],
+  ///     ),
+  ///   );
+  /// }
+  /// ```
   final double? initialVisibleMinimum;
 
-  /// The maximum visible value of the axis.
-  ///
-  /// The axis will be rendered till this value initially.
+  /// The maximum visible value of the axis. The axis is rendered from this value initially, and
+  /// it applies only during load time. The value will not be updated when zooming or panning.
   ///
   /// Defaults to `null`.
   ///
@@ -173,8 +218,50 @@ class NumericAxis extends ChartAxis {
   ///           primaryXAxis: NumericAxis(initialVisibleMaximum: 200),
   ///        )
   ///    );
-  ///}
-  ///```
+  /// }
+  /// ```
+  ///
+  /// Use the [onRendererCreated] callback, as shown in the code below, to update the visible
+  /// maximum value dynamically.
+  ///
+  /// ```dart
+  /// NumericAxisController? axisController;
+  ///
+  /// @override
+  /// Widget build(BuildContext context) {
+  ///   return Scaffold(
+  ///     body: Column(
+  ///       children: [
+  ///         SfCartesianChart(
+  ///           primaryXAxis: NumericAxis(
+  ///             initialVisibleMinimum: 0,
+  ///             initialVisibleMaximum: 200,
+  ///             onRendererCreated: (NumericAxisController controller) {
+  ///               axisController = controller;
+  ///             },
+  ///           ),
+  ///           series: <CartesianSeries<SalesData, num>>[
+  ///             LineSeries<SalesData, num>(
+  ///               dataSource: data,
+  ///               xValueMapper: (SalesData sales, _) => sales.year,
+  ///               yValueMapper: (SalesData sales, _) => sales.sales,
+  ///             ),
+  ///           ],
+  ///         ),
+  ///         TextButton(
+  ///           onPressed: () {
+  ///             if (axisController != null) {
+  ///              axisController!.visibleMinimum = 10;
+  ///              axisController!.visibleMaximum = 70;
+  ///            }
+  ///           },
+  ///           child: const Text('Update Axis Range'),
+  ///         ),
+  ///       ],
+  ///     ),
+  ///   );
+  /// }
+  /// ```
   final double? initialVisibleMaximum;
 
   /// The rounding decimal value of the label.
@@ -383,7 +470,7 @@ class RenderNumericAxis extends RenderChartAxis {
   @override
   void addDependent(AxisDependent dependent, {bool isXAxis = true}) {
     super.addDependent(dependent, isXAxis: isXAxis);
-    if (isVertical && dependent.runtimeType.toString().contains('100')) {
+    if (isVertical && dependent is Stacking100SeriesMixin) {
       _dependentIsStacked = true;
     }
   }
@@ -415,6 +502,16 @@ class RenderNumericAxis extends RenderChartAxis {
     if (max != null) {
       controller.visibleMaximum = max;
     }
+  }
+
+  @override
+  DoubleRange updateAutoScrollingDelta(
+      int scrollingDelta, DoubleRange actualRange, DoubleRange visibleRange) {
+    if (initialVisibleMaximum != null || initialVisibleMinimum != null) {
+      return visibleRange;
+    }
+    return super
+        .updateAutoScrollingDelta(scrollingDelta, actualRange, visibleRange);
   }
 
   @override
@@ -460,25 +557,16 @@ class RenderNumericAxis extends RenderChartAxis {
     return range.copyWith();
   }
 
-  num _visibleStart() {
-    if (minimum != null && controller.zoomFactor == 1) {
-      return visibleRange!.minimum;
-    }
-
-    if (edgeLabelPlacement == EdgeLabelPlacement.shift) {
-      return visibleRange!.minimum;
-    }
-
-    return visibleRange!.minimum - (visibleRange!.minimum % visibleInterval);
-  }
-
   @override
   void generateVisibleLabels() {
     hasTrimmedAxisLabel = false;
+    if (visibleRange == null || visibleInterval == 0) {
+      return;
+    }
     final double extent =
         labelsExtent ?? (maximumLabelWidth ?? double.maxFinite);
     final bool isRtl = textDirection == TextDirection.rtl;
-    num current = _visibleStart();
+    num current = visibleRange!.minimum;
     final num visibleMinimum = visibleRange!.minimum;
     final num visibleMaximum = visibleRange!.maximum;
     while (current <= visibleMaximum) {
@@ -497,27 +585,8 @@ class RenderNumericAxis extends RenderChartAxis {
       currentValue = currentText.contains('e')
           ? currentValue
           : num.tryParse(currentValue.toStringAsFixed(digits))!;
-      if (piecesLength > 1) {
-        currentValue = num.parse(currentValue.toStringAsFixed(decimalPlaces));
-        final String decimals = pieces[1];
-        if (decimals == '0' ||
-            decimals == '00' ||
-            decimals == '000' ||
-            decimals == '0000' ||
-            decimals == '00000' ||
-            currentValue % 1 == 0) {
-          currentValue = currentValue.round();
-        }
-      }
-      String text = currentValue.toString();
-      if (numberFormat != null) {
-        text = numberFormat!.format(currentValue);
-      }
 
-      if (labelFormat != null && labelFormat != '') {
-        text = labelFormat!.replaceAll(RegExp('{value}'), text);
-      }
-
+      String text = numericAxisLabel(this, currentValue, decimalPlaces);
       if (_dependentIsStacked) {
         text = '$text%';
       }

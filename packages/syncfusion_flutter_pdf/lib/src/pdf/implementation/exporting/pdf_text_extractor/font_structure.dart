@@ -61,7 +61,7 @@ class FontStructure {
       }
     }
     _fontStyle = <PdfFontStyle>[PdfFontStyle.regular];
-    defaultGlyphWidth = 0;
+    defaultGlyphWidth = isCid ? 1000 : 0;
     _containsCmap = true;
     differenceEncoding = <int, String>{};
   }
@@ -175,6 +175,9 @@ class FontStructure {
   late List<String> cjkEncoding;
   late List<String> _windows1252MapTable;
 
+  /// internal field
+  bool isLayout = false;
+
 //Properties
   /// internal property
   String? get fontEncoding => _fontEncoding ??= getFontEncoding();
@@ -253,10 +256,12 @@ class FontStructure {
 
   /// internal property
   Map<int, int>? get fontGlyphWidths {
-    if (fontEncoding == 'Identity-H' || fontEncoding == 'Identity#2DH') {
-      _getGlyphWidths();
-    } else {
-      _getGlyphWidthsNonIdH();
+    if (_fontGlyphWidth == null) {
+      if (fontEncoding == 'Identity-H' || fontEncoding == 'Identity#2DH') {
+        _getGlyphWidths();
+      } else {
+        _getGlyphWidthsNonIdH();
+      }
     }
     return _fontGlyphWidth;
   }
@@ -972,7 +977,10 @@ class FontStructure {
 
   /// internal method
   PdfFont? createStandardFont(double size) {
-    if (_standardFontName != '') {
+    if (_standardFontName != null && _standardFontName != '') {
+      if (_standardFontName!.contains('#')) {
+        _standardFontName = decodeHexFontName(_standardFontName!);
+      }
       final PdfFontFamily fontFamily = _getFontFamily(_standardFontName!);
       final List<PdfFontStyle> styles = _getFontStyle(_standardFontName!);
       if (styles.contains(PdfFontStyle.bold) &&
@@ -2493,6 +2501,7 @@ class FontStructure {
     String encodedText = textToDecode;
     this.isSameFont = isSameFont;
     bool hasEscapeChar = false;
+    bool isHex = false;
     switch (encodedText[0]) {
       case '(':
         {
@@ -2546,7 +2555,7 @@ class FontStructure {
           }
           encodedText = encodedText.substring(1, encodedText.length - 1);
           while (encodedText.isNotEmpty) {
-            bool isHex = false;
+            isHex = false;
             int textStart = encodedText.indexOf('(');
             int textEnd = encodedText.indexOf(')');
             final int textHexStart = encodedText.indexOf('<');
@@ -2593,6 +2602,7 @@ class FontStructure {
           final String hexEncodedText =
               encodedText.substring(1, encodedText.length - 1);
           decodedText = getHexaDecimalString(hexEncodedText, charcodes);
+          isHex = true;
         }
         break;
       default:
@@ -2604,7 +2614,7 @@ class FontStructure {
         (fontEncoding == 'Identity-H' && containsCmap)) {
       isMappingDone = true;
       if (characterMapTable.isNotEmpty) {
-        decodedText = mapCharactersFromTable(decodedText);
+        decodedText = mapCharactersFromTable(decodedText, isHex);
       } else if (differencesDictionary.isNotEmpty) {
         decodedText = mapDifferences(decodedText);
       } else if (fontEncoding != '') {
@@ -2898,7 +2908,7 @@ class FontStructure {
                 (fontEncoding == 'Identity-H' && containsCmap)) {
               isMappingDone = true;
               if (characterMapTable.isNotEmpty) {
-                listElement = mapCharactersFromTable(listElement);
+                listElement = mapCharactersFromTable(listElement, isHex);
               } else if (differencesDictionary.isNotEmpty) {
                 listElement = mapDifferences(listElement);
               } else if (fontEncoding != '') {
@@ -2908,10 +2918,11 @@ class FontStructure {
             if (cidToGidTable != null && !isTextExtraction) {
               listElement = mapCidToGid(listElement);
             }
-            if (encodedText
-                .substring(textEnd + 1, encodedText.length)
-                .trim()
-                .isEmpty) {
+            if (!isLayout &&
+                encodedText
+                    .substring(textEnd + 1, encodedText.length)
+                    .trim()
+                    .isEmpty) {
               listElement = listElement.trimRight();
             }
             if (listElement.contains(RegExp('[\n-\r]'))) {
@@ -4204,8 +4215,9 @@ class FontStructure {
             decodedtext = encodedText;
             final int charPosition = reverseMapTable![decodedtext]!.toInt();
             if (differenceTable.isNotEmpty &&
-                differenceTable.containsKey(charPosition))
+                differenceTable.containsKey(charPosition)) {
               zapfPostScript = differenceTable[charPosition]!;
+            }
           } else {
             decodedtext = '\u2708';
             zapfPostScript = 'a118';
@@ -4773,7 +4785,7 @@ class FontStructure {
 
   /// Takes in the decoded text and maps it with its
   /// corresponding entry in the CharacterMapTable
-  String mapCharactersFromTable(String decodedText) {
+  String mapCharactersFromTable(String decodedText, [bool isHex = false]) {
     String finalText = '';
     bool skip = false;
     for (int i = 0; i < decodedText.length; i++) {
@@ -4799,7 +4811,8 @@ class FontStructure {
         finalText += mappingString;
         skip = false;
       } else if (!characterMapTable.containsKey(character.codeUnitAt(0)) &&
-          !skip) {
+          !skip &&
+          !isHex) {
         final List<int> bytes = encodeBigEndian(character);
         if (bytes[0] != 92) {
           if (characterMapTable.containsKey(bytes[0])) {

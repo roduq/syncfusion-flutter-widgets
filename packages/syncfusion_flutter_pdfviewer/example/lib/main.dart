@@ -2,17 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 void main() {
-  runApp(MaterialApp(
+  runApp(const MaterialApp(
     title: 'Syncfusion PDF Viewer Demo',
-    theme: ThemeData(
-      useMaterial3: false,
-    ),
     home: HomePage(),
   ));
 }
 
 /// Represents Homepage for Navigation
 class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
   @override
   _HomePage createState() => _HomePage();
 }

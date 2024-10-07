@@ -33,7 +33,7 @@ class SfSparkAreaChartRenderObjectWidget
     this.marker,
     this.labelDisplayMode,
     this.labelStyle,
-    SfChartThemeData? themeData,
+    SfSparkChartThemeData? themeData,
     SparkChartDataDetails? sparkChartDataDetails,
     List<Offset>? coordinatePoints,
     List<SparkChartPoint>? dataPoints,
@@ -164,7 +164,7 @@ class _RenderSparkAreaChart extends RenderSparkChart {
       SparkChartLabelDisplayMode? labelDisplayMode,
       TextStyle? labelStyle,
       SparkChartDataDetails? sparkChartDataDetails,
-      SfChartThemeData? themeData,
+      SfSparkChartThemeData? themeData,
       List<Offset>? coordinatePoints,
       List<SparkChartPoint>? dataPoints})
       : _borderWidth = borderWidth,
@@ -265,10 +265,10 @@ class _RenderSparkAreaChart extends RenderSparkChart {
   }
 
   /// Specifies the low point in series.
-  num? _lowPoint;
+  late num? _lowPoint;
 
   /// Specifies the high point in series.
-  num? _highPoint;
+  late num? _highPoint;
 
   @override
   void processDataSource() {

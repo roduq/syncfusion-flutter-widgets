@@ -3,9 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../axis/axis.dart';
+import '../behaviors/trackball.dart';
 import '../common/callbacks.dart';
 import '../common/chart_point.dart';
-import '../interactions/trackball.dart';
 import '../series/chart_series.dart';
 import '../utils/enum.dart';
 import '../utils/helper.dart';
@@ -243,8 +243,7 @@ class EmaIndicatorRenderer<T, D> extends IndicatorRenderer<T, D> {
   set valueField(String value) {
     if (_valueField != value) {
       _valueField = value;
-      populateDataSource();
-      markNeedsLayout();
+      markNeedsPopulateAndLayout();
     }
   }
 
@@ -253,8 +252,7 @@ class EmaIndicatorRenderer<T, D> extends IndicatorRenderer<T, D> {
   set period(int value) {
     if (_period != value) {
       _period = value;
-      populateDataSource();
-      markNeedsLayout();
+      markNeedsPopulateAndLayout();
     }
   }
 
@@ -296,9 +294,9 @@ class EmaIndicatorRenderer<T, D> extends IndicatorRenderer<T, D> {
       }
     }
 
-    if (dataCount >= period && period > 0) {
-      _signalLineActualValues.clear();
-      _yValues.clear();
+    _signalLineActualValues.clear();
+    _yValues.clear();
+    if (dataCount >= period && period > 0 && signalLineWidth > 0) {
       _calculateSignalLineValues();
     }
 
@@ -317,15 +315,12 @@ class EmaIndicatorRenderer<T, D> extends IndicatorRenderer<T, D> {
       sum += _fieldValue(i, valueField);
     }
 
-    final num currentAverage = sum / period;
-
     final double x = xValues[period - 1].toDouble();
-    final double y = currentAverage.toDouble();
+    final double y = sum / period;
     xMinimum = min(xMinimum, x);
     xMaximum = max(xMaximum, x);
     yMinimum = min(yMinimum, y);
     yMaximum = max(yMaximum, y);
-
     _signalLineActualValues.add(Offset(x, y));
 
     int index = period;
@@ -336,16 +331,21 @@ class EmaIndicatorRenderer<T, D> extends IndicatorRenderer<T, D> {
               previousAverage;
       _yValues.add(yValue);
 
+      final double x = xValues[index].toDouble();
       final double y = yValue.toDouble();
+      xMinimum = min(xMinimum, x);
+      xMaximum = max(xMaximum, x);
       yMinimum = min(yMinimum, y);
       yMaximum = max(yMaximum, y);
+      _signalLineActualValues.add(Offset(x, y));
 
-      _signalLineActualValues.add(Offset(xValues[index].toDouble(), y));
       index++;
     }
 
-    yMin = min(yMin, yMinimum);
-    yMax = max(yMax, yMaximum);
+    xMin = xMinimum.isInfinite ? xMin : xMinimum;
+    xMax = xMaximum.isInfinite ? xMax : xMaximum;
+    yMin = yMinimum.isInfinite ? yMin : yMinimum;
+    yMax = yMaximum.isInfinite ? yMax : yMaximum;
   }
 
   num _fieldValue(int index, String valueField) {
@@ -412,14 +412,18 @@ class EmaIndicatorRenderer<T, D> extends IndicatorRenderer<T, D> {
     final int nearestPointIndex = _findNearestPoint(signalLinePoints, position);
     if (nearestPointIndex != -1) {
       final CartesianChartPoint<D> chartPoint = _chartPoint(nearestPointIndex);
+      final String text = defaultLegendItemText();
       return <ChartTrackballInfo<T, D>>[
         ChartTrackballInfo<T, D>(
           position: signalLinePoints[nearestPointIndex],
           point: chartPoint,
           series: this,
           pointIndex: nearestPointIndex,
+          segmentIndex: nearestPointIndex,
           seriesIndex: index,
-          name: defaultLegendItemText(),
+          name: text,
+          header: tooltipHeaderText(chartPoint),
+          text: trackballText(chartPoint, text),
           color: signalLineColor,
         )
       ];
@@ -432,7 +436,8 @@ class EmaIndicatorRenderer<T, D> extends IndicatorRenderer<T, D> {
     num? nearPointX;
     num? nearPointY;
     int? pointIndex;
-    for (int i = 0; i < points.length; i++) {
+    final int length = points.length;
+    for (int i = 0; i < length; i++) {
       nearPointX ??= points[0].dx;
       nearPointY ??= yAxis!.visibleRange!.minimum;
 
@@ -469,8 +474,7 @@ class EmaIndicatorRenderer<T, D> extends IndicatorRenderer<T, D> {
     return CartesianChartPoint<D>(
       x: xRawValues[pointIndex + period - 1],
       xValue: xValues[pointIndex + period - 1],
-      y: yAxis!.pixelToPoint(yAxis!.paintBounds,
-          signalLinePoints[pointIndex].dx, signalLinePoints[pointIndex].dy),
+      y: _signalLineActualValues[pointIndex].dy,
     );
   }
 
