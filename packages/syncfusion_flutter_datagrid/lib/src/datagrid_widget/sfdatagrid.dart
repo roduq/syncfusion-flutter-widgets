@@ -5098,11 +5098,11 @@ class DataGridThemeHelper {
   late final double? gridLineStrokeWidth;
 
   /// To do
-  late Color gridLineHeaderColor;
+  late Color? gridLineHeaderColor;
 
   /// To do
 
-  late double gridLineHeaderStrokeWidth;
+  late double? gridLineHeaderStrokeWidth;
 
   /// To do
 
