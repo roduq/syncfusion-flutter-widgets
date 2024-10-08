@@ -73,6 +73,7 @@ abstract class ChartAxis extends LeafRenderObjectWidget {
     this.plotBands = const <PlotBand>[],
     this.rangeController,
     this.maximumLabelWidth,
+    this.maximumLabelHeight,
     this.labelsExtent,
     this.autoScrollingDelta,
     this.autoScrollingMode = AutoScrollingMode.end,
@@ -883,6 +884,8 @@ abstract class ChartAxis extends LeafRenderObjectWidget {
   /// ```
   final double? maximumLabelWidth;
 
+  final double? maximumLabelHeight;
+
   /// Specifies the fixed width for the axis labels. This width represents the
   /// space between axis line and axis title.
   ///
@@ -1184,6 +1187,7 @@ abstract class ChartAxis extends LeafRenderObjectWidget {
       ..plotBands = plotBands
       ..rangeController = rangeController
       ..maximumLabelWidth = maximumLabelWidth
+      ..maximumLabelHeight = maximumLabelHeight
       ..labelsExtent = labelsExtent
       ..autoScrollingDelta = autoScrollingDelta
       ..autoScrollingMode = autoScrollingMode
@@ -1235,6 +1239,7 @@ abstract class ChartAxis extends LeafRenderObjectWidget {
       ..plotBands = plotBands
       ..rangeController = rangeController
       ..maximumLabelWidth = maximumLabelWidth
+      ..maximumLabelHeight = maximumLabelHeight
       ..labelsExtent = labelsExtent
       ..autoScrollingDelta = autoScrollingDelta
       ..autoScrollingMode = autoScrollingMode
@@ -1723,6 +1728,17 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
       _maximumLabelWidth = value;
       assert(maximumLabelWidth != null && maximumLabelWidth! >= 0,
           'maximumLabelWidth must not be negative');
+      markNeedsLayout();
+    }
+  }
+
+  double? get maximumLabelHeight => _maximumLabelHeight;
+  double? _maximumLabelHeight;
+  set maximumLabelHeight(double? value) {
+    if (_maximumLabelHeight != value) {
+      _maximumLabelHeight = value;
+      assert(maximumLabelHeight != null && maximumLabelHeight! >= 0,
+          'maximumLabelHeight must not be negative');
       markNeedsLayout();
     }
   }
@@ -2696,6 +2712,9 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
 
       case AxisLabelIntersectAction.rotate90:
         return _applyRotate90IntersectAction;
+
+      case AxisLabelIntersectAction.wrapRotate90:
+        return _applyWrapRotate90IntersectAction;
     }
   }
 
@@ -2773,6 +2792,49 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
         ..position = align(pointToPixel(current.value), current);
       return source;
     }
+    return current;
+  }
+
+  AxisLabel _applyWrapRotate90IntersectAction(
+      AxisLabel current, AxisLabel source, double extent, _AlignLabel align) {
+    final List<String> words = current.renderText.split(RegExp(r'\s+'));
+    final int wrapLength = words.length;
+    final TextStyle textStyle = current.labelStyle;
+    final List<String> wrapLabels = <String>[];
+    final double heightExtend = (maximumLabelHeight ?? double.maxFinite);
+    double textWidth = 0.0;
+    double textHeight = 0.0;
+    bool isTrimmed = false;
+    for (int i = 0; i < wrapLength; i++) {
+      final String text = words[i];
+      Size textSize = measureText(text, textStyle, angle90Degree);
+      String trimText = text;
+      if (textSize.width > extent || textSize.height > heightExtend) {
+        trimText = trimmedText(text, textStyle, heightExtend, angle90Degree);
+      }
+      if (text != trimText) {
+        isTrimmed = true;
+        hasTrimmedAxisLabel = true;
+      }
+      textSize = measureText(trimText, textStyle, angle90Degree);
+      textWidth += textSize.width;
+      textHeight = max(textHeight, textSize.height);
+      if (textWidth + 7.5 >= extent) {
+        wrapLabels.add('$trimText...');
+        isTrimmed = true;
+        hasTrimmedAxisLabel = true;
+        break;
+      }
+      wrapLabels.add(trimText);
+    }
+
+    final String finalText = wrapLabels.join('\n');
+    current
+      ..renderText = finalText
+      ..trimmedText = isTrimmed ? finalText : current.trimmedText
+      ..labelSize = Size(min(extent, textWidth), min(heightExtend, textHeight))
+      ..position = align(pointToPixel(current.value), current);
+    words.clear();
     return current;
   }
 
@@ -4407,7 +4469,8 @@ class _HorizontalAxisRenderer extends _AxisRenderer {
     final AxisLabelIntersectAction action = axis.effectiveLabelIntersectAction;
     int rotationAngle = axis.labelRotation;
     if (axis._hasCollidingLabels) {
-      if (action == AxisLabelIntersectAction.rotate90) {
+      if (action == AxisLabelIntersectAction.rotate90 ||
+          action == AxisLabelIntersectAction.wrapRotate90) {
         rotationAngle = angle90Degree;
       } else if (action == AxisLabelIntersectAction.rotate45) {
         rotationAngle = angle45Degree;
@@ -4683,7 +4746,8 @@ class _VerticalAxisRenderer extends _AxisRenderer {
     final AxisLabelIntersectAction action = axis.effectiveLabelIntersectAction;
     int rotationAngle = axis.labelRotation;
     if (axis._hasCollidingLabels) {
-      if (action == AxisLabelIntersectAction.rotate90) {
+      if (action == AxisLabelIntersectAction.rotate90 ||
+          action == AxisLabelIntersectAction.wrapRotate90) {
         rotationAngle = angle90Degree;
       } else if (action == AxisLabelIntersectAction.rotate45) {
         rotationAngle = angle45Degree;

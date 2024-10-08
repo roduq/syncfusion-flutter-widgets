@@ -63,6 +63,7 @@ class CategoryAxis extends ChartAxis {
     super.desiredIntervals,
     super.rangeController,
     super.maximumLabelWidth,
+    super.maximumLabelHeight,
     super.labelsExtent,
     super.autoScrollingDelta,
     super.borderWidth,
@@ -566,8 +567,9 @@ class RenderCategoryAxis extends RenderChartAxis {
       return;
     }
 
-    final double extent =
-        labelsExtent ?? (maximumLabelWidth ?? double.maxFinite);
+    final Size extent = Size(
+        labelsExtent ?? (maximumLabelWidth ?? double.maxFinite),
+        labelsExtent ?? (maximumLabelHeight ?? double.maxFinite));
     labels.clear();
     for (final AxisDependent dependent in dependents) {
       if (dependent is CartesianSeriesRenderer) {
@@ -640,11 +642,12 @@ class RenderCategoryAxis extends RenderChartAxis {
       Size textSize =
           measureText(callbackText, callbackTextStyle, labelRotation);
       String textAfterTrimming = callbackText;
-      if (extent.isFinite && textSize.width > extent) {
+      if ((extent.width.isFinite && textSize.width > extent.width) ||
+          (extent.height.isFinite && textSize.height > extent.height)) {
         textAfterTrimming = trimmedText(
           callbackText,
           callbackTextStyle,
-          extent,
+          extent.shortestSide,
           labelRotation,
           isRtl: isRtl,
         );

@@ -226,7 +226,10 @@ enum AxisLabelIntersectAction {
   rotate45,
 
   /// - AxisLabelIntersectAction.rotate90, rotates all the axis labels to 90°.
-  rotate90
+  rotate90,
+
+  /// - AxisLabelIntersectAction.rotate90, rotates all the axis labels to 90° and Wrap them like [wrap].
+  wrapRotate90
 }
 
 /// Interval type of the DateTime and DateTimeCategory axis.

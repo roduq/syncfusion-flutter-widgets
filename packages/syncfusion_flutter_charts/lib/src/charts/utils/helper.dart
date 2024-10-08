@@ -388,22 +388,22 @@ String trimmedText(
     String text, TextStyle labelStyle, num labelsExtent, int labelRotation,
     {bool? isRtl}) {
   String current = text;
-  num width = measureText(text, labelStyle, labelRotation).width;
-  if (width > labelsExtent) {
+  Size textSize = measureText(text, labelStyle, labelRotation);
+  if (textSize.width > labelsExtent || textSize.height > labelsExtent) {
     final int textLength = text.length;
     if (isRtl ?? false) {
       for (int i = 0; i < textLength - 1; i++) {
         current = '...${text.substring(i + 1, textLength)}';
-        width = measureText(current, labelStyle, labelRotation).width;
-        if (width <= labelsExtent) {
+        textSize = measureText(current, labelStyle, labelRotation);
+        if (textSize.width <= labelsExtent && textSize.height <= labelsExtent) {
           return current == '...' ? '' : current;
         }
       }
     } else {
       for (int i = textLength - 1; i >= 0; --i) {
         current = '${text.substring(0, i)}...';
-        width = measureText(current, labelStyle, labelRotation).width;
-        if (width <= labelsExtent) {
+        textSize = measureText(current, labelStyle, labelRotation);
+        if (textSize.width <= labelsExtent && textSize.height <= labelsExtent) {
           return current == '...' ? '' : current;
         }
       }
