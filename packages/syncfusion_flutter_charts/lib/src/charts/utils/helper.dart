@@ -56,7 +56,7 @@ Widget buildChartWithTitle(
       child: Column(
         children: <Widget>[
           Container(
-            padding: const EdgeInsets.only(bottom: 10.0),
+            padding: const EdgeInsets.only(bottom: 20.0),
             alignment: alignmentFromChartAlignment(title.alignment),
             child: Container(
               decoration: BoxDecoration(
