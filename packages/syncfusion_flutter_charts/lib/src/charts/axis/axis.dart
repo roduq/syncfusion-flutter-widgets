@@ -2801,10 +2801,9 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     final int wrapLength = words.length;
     final TextStyle textStyle = current.labelStyle;
     final List<String> wrapLabels = <String>[];
-    final double heightExtend = (maximumLabelHeight ?? double.maxFinite);
+    final double heightExtend = maximumLabelHeight ?? double.maxFinite;
     double textWidth = 0.0;
     double textHeight = 0.0;
-    bool isTrimmed = false;
     for (int i = 0; i < wrapLength; i++) {
       final String text = words[i];
       Size textSize = measureText(text, textStyle, angle90Degree);
@@ -2813,7 +2812,6 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
         trimText = trimmedText(text, textStyle, heightExtend, angle90Degree);
       }
       if (text != trimText) {
-        isTrimmed = true;
         hasTrimmedAxisLabel = true;
       }
       textSize = measureText(trimText, textStyle, angle90Degree);
@@ -2821,7 +2819,6 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
       textHeight = max(textHeight, textSize.height);
       if (textWidth + 7.5 >= extent) {
         wrapLabels.add('$trimText...');
-        isTrimmed = true;
         hasTrimmedAxisLabel = true;
         break;
       }
@@ -2831,7 +2828,7 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     final String finalText = wrapLabels.join('\n');
     current
       ..renderText = finalText
-      ..trimmedText = isTrimmed ? finalText : current.trimmedText
+      ..trimmedText = finalText
       ..labelSize = Size(min(extent, textWidth), min(heightExtend, textHeight))
       ..position = align(pointToPixel(current.value), current);
     words.clear();
