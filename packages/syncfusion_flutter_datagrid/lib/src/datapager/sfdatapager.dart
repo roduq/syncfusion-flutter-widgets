@@ -843,11 +843,11 @@ class SfDataPagerState extends State<SfDataPager> {
       return;
     }
 
-    Future<void>.delayed(Duration.zero, () {
+    if (mounted && (_scrollController?.hasClients ?? false)) {
       _scrollController!.animateTo(offset,
           duration: const Duration(milliseconds: 250),
           curve: Curves.fastOutSlowIn);
-    });
+    }
   }
 
   // Helper Method
