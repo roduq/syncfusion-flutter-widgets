@@ -10,7 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
 
-  syncfusion_flutter_core: 27.1.51
+  syncfusion_flutter_core: 31.1.17
       
       
       
