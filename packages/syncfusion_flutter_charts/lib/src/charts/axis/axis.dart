@@ -887,16 +887,32 @@ abstract class ChartAxis extends LeafRenderObjectWidget {
   final double? maximumLabelHeight;
 
   /// Specifies the fixed width for the axis labels. This width represents the
-  /// space between axis line and axis title.
+  /// space between axis line and axis title, if value exceeds the maximum size
+  /// of the axis label.
   ///
-  /// If an axis label exceeds the specified value, as like [maximumLabelWidth]
-  /// feature, axis label will get trimmed and ellipse(...) will be added at
-  /// the end of the trimmed text.
+  /// If the `labelsExtent` value is greater than the axis label width, and no
+  /// [maximumLabelWidth] is specified, the additional space defined by
+  /// `labelsExtent` will be applied between the axis line and the axis title.
+  /// If [maximumLabelWidth] is specified, extra space is applied only if
+  /// `labelsExtent` exceeds the [maximumLabelWidth].
   ///
-  /// Additionally, if an axis label width is within the specified value, white
-  /// space will be added at the beginning for remaining width. This is done to
-  /// maintain uniform bounds and to eliminate axis label flickering
-  /// on zooming/panning.
+  /// When multi-level labels are enabled, [labelsExtent] does not account for
+  /// their size; it only considers the axis label width. However, if the
+  /// `labelsExtent` value exceeds the axis label width, the extra space will
+  /// be applied between the axis title and the multi-level label.
+  ///
+  /// If the [labelPosition] is set to 'ChartDataLabelPosition.inside', and if
+  /// [labelsExtent] value exceeds the axis label width or [maximumLabelWidth],
+  /// additional space will be added between the axis line and the axis title.
+  ///
+  /// The [labelsExtent] property is especially useful when arranging the
+  /// multiple charts in a column layout, as it ensures that the Y-axis bounds
+  /// appear evenly aligned across all charts for better visual consistency.
+  ///
+  /// Additionally, if an axis label width or [maximumLabelWidth] is within the
+  /// specified value, white space will be added at the beginning for remaining
+  /// width.This is done to maintain uniform bounds and to eliminate axis label
+  /// flickering on zooming/panning.
   ///
   /// Complete label text will be shown in a tooltip when tapping/clicking over
   /// the trimmed axis labels.
@@ -1351,7 +1367,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   set isVertical(bool value) {
     _isVertical = value;
     if (value) {
-      effectiveLabelIntersectAction = AxisLabelIntersectAction.hide;
+      effectiveLabelIntersectAction =
+          labelIntersectAction == AxisLabelIntersectAction.none
+              ? AxisLabelIntersectAction.none
+              : AxisLabelIntersectAction.hide;
       if (_renderer is! _VerticalAxisRenderer) {
         _renderer = _VerticalAxisRenderer(this);
       }
@@ -1515,7 +1534,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     if (_labelIntersectAction != value) {
       _labelIntersectAction = value;
       if (isVertical) {
-        effectiveLabelIntersectAction = AxisLabelIntersectAction.hide;
+        effectiveLabelIntersectAction =
+            labelIntersectAction == AxisLabelIntersectAction.none
+                ? AxisLabelIntersectAction.none
+                : AxisLabelIntersectAction.hide;
       } else {
         effectiveLabelIntersectAction = labelIntersectAction;
       }
@@ -1604,8 +1626,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   double? _plotOffset;
   set plotOffset(double? value) {
     if (_plotOffset != value) {
-      assert(value == null || value >= 0,
-          'PlotOffset must be greater than or equal to 0');
+      assert(
+        value == null || value >= 0,
+        'PlotOffset must be greater than or equal to 0',
+      );
       _plotOffset = value;
       _updateEffectivePlotOffset();
     }
@@ -1615,8 +1639,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   double? _plotOffsetStart;
   set plotOffsetStart(double? value) {
     if (_plotOffsetStart != value) {
-      assert(value == null || value >= 0,
-          'PlotOffsetStart must be greater than or equal to 0');
+      assert(
+        value == null || value >= 0,
+        'PlotOffsetStart must be greater than or equal to 0',
+      );
       _plotOffsetStart = value;
       _updateEffectivePlotOffset();
     }
@@ -1626,8 +1652,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   double? _plotOffsetEnd;
   set plotOffsetEnd(double? value) {
     if (_plotOffsetEnd != value) {
-      assert(value == null || value >= 0,
-          'PlotOffsetEnd must be greater than or equal to 0');
+      assert(
+        value == null || value >= 0,
+        'PlotOffsetEnd must be greater than or equal to 0',
+      );
       _plotOffsetEnd = value;
       _updateEffectivePlotOffset();
     }
@@ -1638,8 +1666,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   set initialZoomFactor(double value) {
     if (_initialZoomFactor != value) {
       _initialZoomFactor = value;
-      assert(initialZoomFactor >= 0 && initialZoomFactor <= 1,
-          'The initialZoomFactor of the axis should be between 0 and 1');
+      assert(
+        initialZoomFactor >= 0 && initialZoomFactor <= 1,
+        'The initialZoomFactor of the axis should be between 0 and 1',
+      );
       controller.zoomFactor = clampDouble(value, 0.0, 1.0);
       markNeedsRangeUpdate();
     }
@@ -1651,8 +1681,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     if (_initialZoomPosition != value) {
       _initialZoomPosition = value;
       _needsRangeUpdate = true;
-      assert(initialZoomPosition >= 0 && initialZoomPosition <= 1,
-          'The initialZoomPosition of the axis should be between 0 and 1');
+      assert(
+        initialZoomPosition >= 0 && initialZoomPosition <= 1,
+        'The initialZoomPosition of the axis should be between 0 and 1',
+      );
       controller.zoomPosition = clampDouble(value, 0.0, 1.0);
       markNeedsRangeUpdate();
     }
@@ -1726,8 +1758,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   set maximumLabelWidth(double? value) {
     if (_maximumLabelWidth != value) {
       _maximumLabelWidth = value;
-      assert(maximumLabelWidth != null && maximumLabelWidth! >= 0,
-          'maximumLabelWidth must not be negative');
+      assert(
+        maximumLabelWidth == null || maximumLabelWidth! >= 0,
+        'maximumLabelWidth must not be negative',
+      );
       markNeedsLayout();
     }
   }
@@ -1748,8 +1782,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   set labelsExtent(double? value) {
     if (_labelsExtent != value) {
       _labelsExtent = value;
-      assert(labelsExtent == null || labelsExtent! >= 0,
-          'labelsExtent must not be negative');
+      assert(
+        labelsExtent == null || labelsExtent! >= 0,
+        'labelsExtent must not be negative',
+      );
       markNeedsLayout();
     }
   }
@@ -1918,8 +1954,9 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     );
     _animationController!.addStatusListener(_onAnimationStatusChanged);
     _animation!.addListener(markNeedsRangeUpdate);
-    controller
-        ._addZoomFactorAndPositionListener(_onZoomFactorAndPositionChanged);
+    controller._addZoomFactorAndPositionListener(
+      _onZoomFactorAndPositionChanged,
+    );
     super.attach(owner);
   }
 
@@ -1932,8 +1969,9 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   void detach() {
     _animationController?.removeStatusListener(_onAnimationStatusChanged);
     _animation?.removeListener(markNeedsRangeUpdate);
-    controller
-        ._removeZoomFactorAndPositionListener(_onZoomFactorAndPositionChanged);
+    controller._removeZoomFactorAndPositionListener(
+      _onZoomFactorAndPositionChanged,
+    );
     super.detach();
   }
 
@@ -1979,8 +2017,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
           : Size(availableSize.width, 0);
     }
     final Size constraintsSize = constraints.biggest;
-    size = Size(min(newSize.width, constraintsSize.width),
-        min(newSize.height, constraintsSize.height));
+    size = Size(
+      min(newSize.width, constraintsSize.width),
+      min(newSize.height, constraintsSize.height),
+    );
 
     if (isVertical) {
       _renderSize = Size(size.width, size.height - _effectivePlotOffset);
@@ -2026,22 +2066,33 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     if (_effectivePlotOffset > 0) {
       if (isVertical) {
         availableSize = Size(
-            availableSize.width, availableSize.height - _effectivePlotOffset);
+          availableSize.width,
+          availableSize.height - _effectivePlotOffset,
+        );
       } else {
         availableSize = Size(
-            availableSize.width - _effectivePlotOffset, availableSize.height);
+          availableSize.width - _effectivePlotOffset,
+          availableSize.height,
+        );
       }
     }
     DoubleRange newActualRange = calculateActualRange();
-    final num newActualInterval =
-        calculateActualInterval(newActualRange, availableSize);
-    newActualRange =
-        applyRangePadding(newActualRange, newActualInterval, availableSize);
+    final num newActualInterval = calculateActualInterval(
+      newActualRange,
+      availableSize,
+    );
+    newActualRange = applyRangePadding(
+      newActualRange,
+      newActualInterval,
+      availableSize,
+    );
     late DoubleRange newVisibleRange;
     // TODO(VijayakumarM): Need to handle anchorRangeToVisiblePoints in series?
     if (!anchorRangeToVisiblePoints &&
         isXAxis &&
-        parent!.behaviorArea?.zoomPanBehavior?.zoomMode == ZoomMode.x) {
+        parent != null &&
+        parent!.behaviorArea != null &&
+        parent!.behaviorArea!.effectiveZoomMode == ZoomMode.x) {
       newVisibleRange = newActualRange;
     } else {
       newVisibleRange = calculateVisibleRange(newActualRange);
@@ -2049,7 +2100,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
           autoScrollingDelta! > 0 &&
           !zoomingInProgress) {
         final DoubleRange autoScrollRange = updateAutoScrollingDelta(
-            autoScrollingDelta!, newActualRange, newVisibleRange);
+          autoScrollingDelta!,
+          newActualRange,
+          newVisibleRange,
+        );
         if ((autoScrollingMode == AutoScrollingMode.end &&
                 newActualRange.minimum < autoScrollRange.minimum) ||
             (autoScrollingMode == AutoScrollingMode.start &&
@@ -2061,8 +2115,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
 
     if (newVisibleRange != _visibleRange) {
       _effectiveVisibleRange = newVisibleRange;
-      _visibleRangeTween =
-          DoubleRangeTween(begin: _visibleRange, end: newVisibleRange);
+      _visibleRangeTween = DoubleRangeTween(
+        begin: _visibleRange,
+        end: newVisibleRange,
+      );
       _animationController?.forward(from: 0.0);
     }
   }
@@ -2071,19 +2127,28 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     if (_effectivePlotOffset > 0) {
       if (isVertical) {
         availableSize = Size(
-            availableSize.width, availableSize.height - _effectivePlotOffset);
+          availableSize.width,
+          availableSize.height - _effectivePlotOffset,
+        );
       } else {
         availableSize = Size(
-            availableSize.width - _effectivePlotOffset, availableSize.height);
+          availableSize.width - _effectivePlotOffset,
+          availableSize.height,
+        );
       }
     }
 
     DoubleRange newActualRange = calculateActualRange();
-    final num newActualInterval =
-        calculateActualInterval(newActualRange, availableSize);
+    final num newActualInterval = calculateActualInterval(
+      newActualRange,
+      availableSize,
+    );
     _actualInterval = newActualInterval;
-    newActualRange =
-        applyRangePadding(newActualRange, newActualInterval, availableSize);
+    newActualRange = applyRangePadding(
+      newActualRange,
+      newActualInterval,
+      availableSize,
+    );
     controller._updateActualRange(newActualRange);
     late DoubleRange newVisibleRange;
     num newVisibleInterval = _actualInterval;
@@ -2091,15 +2156,23 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
       final bool canKeepActualRange = !anchorRangeToVisiblePoints;
       if (canKeepActualRange &&
           !isXAxis &&
-          parent?.behaviorArea?.zoomPanBehavior?.zoomMode == ZoomMode.x) {
+          parent != null &&
+          parent!.behaviorArea != null &&
+          parent!.behaviorArea!.effectiveZoomMode == ZoomMode.x) {
         newVisibleRange = newActualRange.copyWith();
       } else {
         newVisibleRange = calculateVisibleRange(newActualRange.copyWith());
+        final bool isResized =
+            (parentData! as CartesianAxesParentData).isResized;
         if (autoScrollingDelta != null &&
             autoScrollingDelta! > 0 &&
-            !zoomingInProgress) {
+            !zoomingInProgress &&
+            !isResized) {
           final DoubleRange autoScrollRange = updateAutoScrollingDelta(
-              autoScrollingDelta!, newActualRange, newVisibleRange);
+            autoScrollingDelta!,
+            newActualRange,
+            newVisibleRange,
+          );
           if ((autoScrollingMode == AutoScrollingMode.end &&
                   newActualRange.minimum < autoScrollRange.minimum) ||
               (autoScrollingMode == AutoScrollingMode.start &&
@@ -2107,19 +2180,25 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
             newVisibleRange = autoScrollRange;
           }
         }
-        newVisibleInterval =
-            calculateVisibleInterval(newVisibleRange, availableSize);
+        newVisibleInterval = calculateVisibleInterval(
+          newVisibleRange,
+          availableSize,
+        );
       }
     } else {
       final bool canKeepActualRange = !anchorRangeToVisiblePoints;
       if (canKeepActualRange &&
           !isXAxis &&
-          parent?.behaviorArea?.zoomPanBehavior?.zoomMode == ZoomMode.x) {
+          parent != null &&
+          parent!.behaviorArea != null &&
+          parent!.behaviorArea!.effectiveZoomMode == ZoomMode.x) {
         newVisibleRange = newActualRange.copyWith();
       } else {
         newVisibleRange = _visibleRangeTween!.evaluate(_animation!)!;
-        newVisibleInterval =
-            calculateVisibleInterval(newVisibleRange, availableSize);
+        newVisibleInterval = calculateVisibleInterval(
+          newVisibleRange,
+          availableSize,
+        );
       }
     }
 
@@ -2173,18 +2252,25 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
 
   @protected
   DoubleRange updateAutoScrollingDelta(
-      int scrollingDelta, DoubleRange actualRange, DoubleRange visibleRange) {
+    int scrollingDelta,
+    DoubleRange actualRange,
+    DoubleRange visibleRange,
+  ) {
     switch (autoScrollingMode) {
       case AutoScrollingMode.start:
         final DoubleRange autoScrollRange = DoubleRange(
-            actualRange.minimum, actualRange.minimum + scrollingDelta);
+          actualRange.minimum,
+          actualRange.minimum + scrollingDelta,
+        );
         controller.zoomFactor = autoScrollRange.delta / actualRange.delta;
         controller.zoomPosition = 0;
         return autoScrollRange;
 
       case AutoScrollingMode.end:
         final DoubleRange autoScrollRange = DoubleRange(
-            actualRange.maximum - scrollingDelta, actualRange.maximum);
+          actualRange.maximum - scrollingDelta,
+          actualRange.maximum,
+        );
         controller.zoomFactor = autoScrollRange.delta / actualRange.delta;
         controller.zoomPosition = 1 - controller.zoomFactor;
         return autoScrollRange;
@@ -2247,7 +2333,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
 
   @protected
   DoubleRange applyRangePadding(
-      DoubleRange range, num interval, Size availableSize) {
+    DoubleRange range,
+    num interval,
+    Size availableSize,
+  ) {
     final ChartRangePadding padding = effectiveRangePadding();
     if (padding == ChartRangePadding.additional ||
         padding == ChartRangePadding.additionalStart ||
@@ -2464,13 +2553,19 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     if (borderWidth > 0 && labelBorderColor != Colors.transparent) {
       switch (labelPlacement) {
         case LabelPlacement.onTicks:
-          calculateTickPositions(LabelPlacement.betweenTicks,
-              source: borderPositions, canCalculateMajorTick: false);
+          calculateTickPositions(
+            LabelPlacement.betweenTicks,
+            source: borderPositions,
+            canCalculateMajorTick: false,
+          );
           break;
 
         case LabelPlacement.betweenTicks:
-          calculateTickPositions(LabelPlacement.onTicks,
-              source: borderPositions, canCalculateMajorTick: false);
+          calculateTickPositions(
+            LabelPlacement.onTicks,
+            source: borderPositions,
+            canCalculateMajorTick: false,
+          );
           break;
       }
     }
@@ -2527,15 +2622,27 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
 
     if (effectiveLabelIntersectAction != AxisLabelIntersectAction.none) {
       _hasCollidingLabels = _isCollidingLabels(
-          length, startLabelAlign, betweenLabelsAlign, endLabelAlign);
+        length,
+        startLabelAlign,
+        betweenLabelsAlign,
+        endLabelAlign,
+      );
       if (_hasCollidingLabels) {
         _arrangeLabels(
-            length, startLabelAlign, betweenLabelsAlign, endLabelAlign);
+          length,
+          startLabelAlign,
+          betweenLabelsAlign,
+          endLabelAlign,
+        );
       }
     } else {
       _hasCollidingLabels = false;
       _arrangeLabels(
-          length, startLabelAlign, betweenLabelsAlign, endLabelAlign);
+        length,
+        startLabelAlign,
+        betweenLabelsAlign,
+        endLabelAlign,
+      );
     }
   }
 
@@ -2547,8 +2654,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   ) {
     if (labelsLength == 1) {
       final AxisLabel current = visibleLabels[0];
-      current.position =
-          betweenLabelsAlign(pointToPixel(current.value), current);
+      current.position = betweenLabelsAlign(
+        pointToPixel(current.value),
+        current,
+      );
       return false;
     }
 
@@ -2582,8 +2691,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     bool hasCollidingLabels = false;
     for (int i = startIndex; i < endIndex; i++) {
       current = visibleLabels[i];
-      current.position =
-          betweenLabelsAlign(pointToPixel(current.value), current);
+      current.position = betweenLabelsAlign(
+        pointToPixel(current.value),
+        current,
+      );
       hasCollidingLabels = _isIntersect(current, source);
       if (hasCollidingLabels) {
         return true;
@@ -2600,8 +2711,10 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
       visibleLabels[labelsLength - 1].isVisible = false;
       // Need to find the endIndex [length - 2] position. Because, the for loop
       // only run till the previous index of endIndex.
-      current.position =
-          betweenLabelsAlign(pointToPixel(current.value), current);
+      current.position = betweenLabelsAlign(
+        pointToPixel(current.value),
+        current,
+      );
     } else {
       // Need to find the endIndex [length - 1] position. Because, the for loop
       // only run till the previous index of endIndex.
@@ -2616,6 +2729,27 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     _AlignLabel betweenLabelsAlign,
     _AlignLabel endLabelAlign,
   ) {
+    if (length == 1) {
+      final AxisLabel current = visibleLabels[0];
+      current.position = betweenLabelsAlign(
+        pointToPixel(current.value),
+        current,
+      );
+      return;
+    } else if (length <= 2) {
+      // Handles 2 visible labels when set [EdgeLabelPlacement] as hide.
+      AxisLabel current = visibleLabels[0];
+      current.position = betweenLabelsAlign(
+        pointToPixel(current.value),
+        current,
+      );
+      current = visibleLabels[1];
+      current.position = betweenLabelsAlign(
+        pointToPixel(current.value),
+        current,
+      );
+      return;
+    }
     late int startIndex;
     late int endIndex;
     final double extent = _renderSize.width / length;
@@ -2623,7 +2757,7 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     // The previous label which is not intersecting with the current label.
     AxisLabel source;
     AxisLabel current = visibleLabels[0];
-    final AxisLabel Function(AxisLabel, AxisLabel, double, _AlignLabel)
+    final AxisLabel Function(AxisLabel, AxisLabel, double, _AlignLabel, {int i})
         applyLabelIntersectAction = _applyLabelIntersectAction();
 
     if (edgeLabelPlacement == EdgeLabelPlacement.hide) {
@@ -2638,13 +2772,19 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
       // [1] index will overlaps with the [2] label. So taken the [2] as source.
       source = visibleLabels[startIndex];
       source.position = betweenLabelsAlign(pointToPixel(source.value), source);
-      current.position =
-          betweenLabelsAlign(pointToPixel(current.value), current);
+      current.position = betweenLabelsAlign(
+        pointToPixel(current.value),
+        current,
+      );
       if (effectiveLabelIntersectAction != AxisLabelIntersectAction.hide &&
           effectiveLabelIntersectAction !=
               AxisLabelIntersectAction.multipleRows) {
         source = applyLabelIntersectAction(
-            current, source, extent, betweenLabelsAlign);
+          current,
+          source,
+          extent,
+          betweenLabelsAlign,
+        );
       } else {
         source = current;
       }
@@ -2660,7 +2800,11 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
           effectiveLabelIntersectAction !=
               AxisLabelIntersectAction.multipleRows) {
         source = applyLabelIntersectAction(
-            current, source, edgeLabelsExtent, startLabelAlign);
+          current,
+          source,
+          edgeLabelsExtent,
+          startLabelAlign,
+        );
       } else {
         source = current;
       }
@@ -2668,29 +2812,50 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
 
     for (int i = startIndex; i < endIndex; i++) {
       current = visibleLabels[i];
-      current.position =
-          betweenLabelsAlign(pointToPixel(current.value), current);
+      current.position = betweenLabelsAlign(
+        pointToPixel(current.value),
+        current,
+      );
       source = applyLabelIntersectAction(
-          current, source, extent, betweenLabelsAlign);
+        current,
+        source,
+        extent,
+        betweenLabelsAlign,
+        i: i,
+      );
     }
 
     if (edgeLabelPlacement == EdgeLabelPlacement.hide) {
       current = visibleLabels[endIndex];
       current.position = endLabelAlign(pointToPixel(current.value), current);
       applyLabelIntersectAction(
-          current, source, edgeLabelsExtent, endLabelAlign);
+        current,
+        source,
+        edgeLabelsExtent,
+        endLabelAlign,
+        i: endIndex,
+      );
       visibleLabels[length - 1].isVisible = false;
     } else {
       current = visibleLabels[endIndex];
       current.position = endLabelAlign(pointToPixel(current.value), current);
       applyLabelIntersectAction(
-          current, source, edgeLabelsExtent, endLabelAlign);
+        current,
+        source,
+        edgeLabelsExtent,
+        endLabelAlign,
+        i: endIndex,
+      );
     }
   }
 
   AxisLabel Function(
-          AxisLabel source, AxisLabel target, double extent, _AlignLabel align)
-      _applyLabelIntersectAction() {
+    AxisLabel source,
+    AxisLabel target,
+    double extent,
+    _AlignLabel align, {
+    int i,
+  }) _applyLabelIntersectAction() {
     switch (effectiveLabelIntersectAction) {
       case AxisLabelIntersectAction.none:
         return _applyNoneIntersectAction;
@@ -2719,18 +2884,33 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   }
 
   AxisLabel _applyNoneIntersectAction(
-      AxisLabel current, AxisLabel source, double extent, _AlignLabel align) {
+    AxisLabel current,
+    AxisLabel source,
+    double extent,
+    _AlignLabel align, {
+    int i = 0,
+  }) {
     return current;
   }
 
   AxisLabel _applyHideIntersectAction(
-      AxisLabel current, AxisLabel source, double extent, _AlignLabel align) {
+    AxisLabel current,
+    AxisLabel source,
+    double extent,
+    _AlignLabel align, {
+    int i = 0,
+  }) {
     current.isVisible = !_isIntersect(current, source);
     return current.isVisible ? current : source;
   }
 
   AxisLabel _applyWrapIntersectAction(
-      AxisLabel current, AxisLabel source, double extent, _AlignLabel align) {
+    AxisLabel current,
+    AxisLabel source,
+    double extent,
+    _AlignLabel align, {
+    int i = 0,
+  }) {
     final List<String> words = current.renderText.split(RegExp(r'\s+'));
     final int wrapLength = words.length;
     final TextStyle textStyle = current.labelStyle;
@@ -2766,11 +2946,20 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   }
 
   AxisLabel _applyTrimIntersectAction(
-      AxisLabel current, AxisLabel source, double extent, _AlignLabel align) {
+    AxisLabel current,
+    AxisLabel source,
+    double extent,
+    _AlignLabel align, {
+    int i = 0,
+  }) {
     final TextStyle textStyle = current.labelStyle;
     if (current.labelSize.width > extent) {
-      current.renderText =
-          trimmedText(current.renderText, textStyle, extent, labelRotation);
+      current.renderText = trimmedText(
+        current.renderText,
+        textStyle,
+        extent,
+        labelRotation,
+      );
       if (current.renderText != current.text) {
         current.trimmedText = current.renderText;
         hasTrimmedAxisLabel = true;
@@ -2783,16 +2972,43 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   }
 
   AxisLabel _applyMultipleRowsIntersectAction(
-      AxisLabel current, AxisLabel source, double extent, _AlignLabel align) {
+    AxisLabel current,
+    AxisLabel source,
+    double extent,
+    _AlignLabel align, {
+    int i = 0,
+  }) {
     if (_isIntersect(current, source)) {
-      current.renderText = '\n${current.renderText}';
       current
-        ..labelSize =
-            measureText(current.renderText, current.labelStyle, labelRotation)
+        ..labelSize = measureText(
+          current.renderText,
+          current.labelStyle,
+          labelRotation,
+        )
         ..position = align(pointToPixel(current.value), current);
+      _computeRowIndexForMultiRows(i, current);
       return source;
     }
     return current;
+  }
+
+  /// Checks if the current label intersects with previous labels.
+  /// Adjusts the current label's row index to avoid overlap.
+  void _computeRowIndexForMultiRows(int length, AxisLabel current) {
+    final List<int> labelIndex = <int>[];
+    for (int i = length - 1; i >= 0; i--) {
+      final AxisLabel source = visibleLabels[i];
+      if (_isIntersect(current, source)) {
+        labelIndex.add(source._rowIndex);
+        current._rowIndex = current._rowIndex > source._rowIndex
+            ? current._rowIndex
+            : source._rowIndex + 1;
+      } else {
+        current._rowIndex = labelIndex.contains(source._rowIndex)
+            ? current._rowIndex
+            : source._rowIndex;
+      }
+    }
   }
 
   AxisLabel _applyWrapRotate90IntersectAction(
@@ -2836,19 +3052,35 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   }
 
   AxisLabel _applyRotate90IntersectAction(
-      AxisLabel current, AxisLabel source, double extent, _AlignLabel align) {
+    AxisLabel current,
+    AxisLabel source,
+    double extent,
+    _AlignLabel align, {
+    int i = 0,
+  }) {
     current
-      ..labelSize =
-          measureText(current.renderText, current.labelStyle, angle90Degree)
+      ..labelSize = measureText(
+        current.renderText,
+        current.labelStyle,
+        angle90Degree,
+      )
       ..position = align(pointToPixel(current.value), current);
     return current;
   }
 
   AxisLabel _applyRotate45IntersectAction(
-      AxisLabel current, AxisLabel source, double extent, _AlignLabel align) {
+    AxisLabel current,
+    AxisLabel source,
+    double extent,
+    _AlignLabel align, {
+    int i = 0,
+  }) {
     current
-      ..labelSize =
-          measureText(current.renderText, current.labelStyle, angle45Degree)
+      ..labelSize = measureText(
+        current.renderText,
+        current.labelStyle,
+        angle45Degree,
+      )
       ..position = align(pointToPixel(current.value), current);
     return current;
   }
@@ -2899,15 +3131,17 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
 
       case EdgeLabelPlacement.shift:
         position = _centerAlignment(position, label);
+        final double actualWidth = _renderSize.width + _effectivePlotOffset;
+        final double actualHeight = _renderSize.height + _effectivePlotOffset;
         if (isVertical) {
           final double labelSize = label.labelSize.height;
-          if (position + labelSize > _renderSize.height) {
-            return _renderSize.height - labelSize;
+          if (position + labelSize > actualHeight) {
+            return actualHeight - labelSize;
           }
         } else {
           final double labelSize = label.labelSize.width;
-          if (position + labelSize > _renderSize.width) {
-            return _renderSize.width - labelSize;
+          if (position + labelSize > actualWidth) {
+            return actualWidth - labelSize;
           }
         }
     }
@@ -3047,8 +3281,13 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
           num current = min;
           if (plotBand.isRepeatable) {
             while (current < max) {
-              current =
-                  formPlotBandFrame(plotBand, current, extent, max, bounds);
+              current = formPlotBandFrame(
+                plotBand,
+                current,
+                extent,
+                max,
+                bounds,
+              );
             }
           } else {
             formPlotBandFrame(plotBand, current, extent, max, bounds);
@@ -3058,10 +3297,18 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     }
   }
 
-  num formPlotBandFrame(PlotBand plotBand, num current, num extent, num max,
-      Rect Function(PlotBand plotBand, num start, num end) bounds) {
-    num end = plotBandExtent(plotBand, current,
-        plotBand.isRepeatable ? plotBand.size ?? extent : extent);
+  num formPlotBandFrame(
+    PlotBand plotBand,
+    num current,
+    num extent,
+    num max,
+    Rect Function(PlotBand plotBand, num start, num end) bounds,
+  ) {
+    num end = plotBandExtent(
+      plotBand,
+      current,
+      plotBand.isRepeatable ? plotBand.size ?? extent : extent,
+    );
     if (end > max) {
       end = max;
     }
@@ -3070,16 +3317,20 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
       addPlotBand(frame, plotBand);
     }
     current = plotBand.size != null
-        ? plotBandExtent(plotBand, current,
-            plotBand.isRepeatable ? plotBand.repeatEvery : end)
+        ? plotBandExtent(
+            plotBand,
+            current,
+            plotBand.isRepeatable ? plotBand.repeatEvery : end,
+          )
         : end;
     return current;
   }
 
   @nonVirtual
   void addPlotBand(Rect frame, PlotBand plotBand) {
-    final TextStyle textStyle =
-        chartThemeData!.plotBandLabelTextStyle!.merge(plotBand.textStyle);
+    final TextStyle textStyle = chartThemeData!.plotBandLabelTextStyle!.merge(
+      plotBand.textStyle,
+    );
     final Rect bounds = parent!.paintBounds;
     final AxisPlotBand plotBandDetails = AxisPlotBand(
       bounds: frame,
@@ -3115,63 +3366,83 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     if (plotBand.associatedAxisStart != null) {
       if (associatedAxis is RenderDateTimeCategoryAxis) {
         final dynamic associateStart = plotBand.associatedAxisStart;
-        top = associatedAxis!.pointToPixel(associatedAxis!.actualValue(
+        top = associatedAxis!.pointToPixel(
+          associatedAxis!.actualValue(
             associateStart is num
                 ? (associatedAxis! as RenderDateTimeCategoryAxis)
                     .indexToDateTime(associateStart as int)
-                : associateStart));
+                : associateStart,
+          ),
+        );
       } else if (associatedAxis is RenderCategoryAxis) {
         final dynamic associateStart = plotBand.associatedAxisStart;
-        top = associatedAxis!.pointToPixel(associatedAxis!.actualValue(
+        top = associatedAxis!.pointToPixel(
+          associatedAxis!.actualValue(
             associateStart is String
-                ? (associatedAxis! as RenderCategoryAxis)
-                    .labels
-                    .indexOf(associateStart)
-                : associateStart));
+                ? (associatedAxis! as RenderCategoryAxis).labels.indexOf(
+                      associateStart,
+                    )
+                : associateStart,
+          ),
+        );
       } else {
         top = associatedAxis!.pointToPixel(
-            associatedAxis!.actualValue(plotBand.associatedAxisStart!));
+          associatedAxis!.actualValue(plotBand.associatedAxisStart!),
+        );
       }
     } else {
       if (associatedAxis is RenderLogarithmicAxis) {
         top = associatedAxis!.pointToPixel(
-            (associatedAxis! as RenderLogarithmicAxis)
-                .toPow(associatedAxis!.visibleRange!.minimum));
+          (associatedAxis! as RenderLogarithmicAxis).toPow(
+            associatedAxis!.visibleRange!.minimum,
+          ),
+        );
       } else {
-        top =
-            associatedAxis!.pointToPixel(associatedAxis!.visibleRange!.minimum);
+        top = associatedAxis!.pointToPixel(
+          associatedAxis!.visibleRange!.minimum,
+        );
       }
     }
 
     if (plotBand.associatedAxisEnd != null) {
       if (associatedAxis is RenderDateTimeCategoryAxis) {
         final dynamic associateEnd = plotBand.associatedAxisEnd;
-        bottom = associatedAxis!.pointToPixel(associatedAxis!.actualValue(
+        bottom = associatedAxis!.pointToPixel(
+          associatedAxis!.actualValue(
             associateEnd is num
                 ? (associatedAxis! as RenderDateTimeCategoryAxis)
                     .indexToDateTime(associateEnd as int)
-                : associateEnd));
+                : associateEnd,
+          ),
+        );
       } else if (associatedAxis is RenderCategoryAxis) {
         final dynamic associateEnd = plotBand.associatedAxisEnd;
         final num index = associateEnd is String
-            ? (associatedAxis! as RenderCategoryAxis)
-                .labels
-                .indexOf(associateEnd)
+            ? (associatedAxis! as RenderCategoryAxis).labels.indexOf(
+                  associateEnd,
+                )
             : associateEnd;
-        bottom = associatedAxis!.pointToPixel(associatedAxis!.actualValue(
-            index != -1 ? index : associatedAxis!.actualRange!.maximum));
+        bottom = associatedAxis!.pointToPixel(
+          associatedAxis!.actualValue(
+            index != -1 ? index : associatedAxis!.actualRange!.maximum,
+          ),
+        );
       } else {
         bottom = associatedAxis!.pointToPixel(
-            associatedAxis!.actualValue(plotBand.associatedAxisEnd!));
+          associatedAxis!.actualValue(plotBand.associatedAxisEnd!),
+        );
       }
     } else {
       if (associatedAxis is RenderLogarithmicAxis) {
         bottom = associatedAxis!.pointToPixel(
-            (associatedAxis! as RenderLogarithmicAxis)
-                .toPow(associatedAxis!.visibleRange!.maximum));
+          (associatedAxis! as RenderLogarithmicAxis).toPow(
+            associatedAxis!.visibleRange!.maximum,
+          ),
+        );
       } else {
-        bottom =
-            associatedAxis!.pointToPixel(associatedAxis!.visibleRange!.maximum);
+        bottom = associatedAxis!.pointToPixel(
+          associatedAxis!.visibleRange!.maximum,
+        );
       }
     }
 
@@ -3187,63 +3458,83 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
     if (plotBand.associatedAxisStart != null) {
       if (associatedAxis is RenderDateTimeCategoryAxis) {
         final dynamic associateStart = plotBand.associatedAxisStart;
-        left = associatedAxis!.pointToPixel(associatedAxis!.actualValue(
+        left = associatedAxis!.pointToPixel(
+          associatedAxis!.actualValue(
             associateStart is num
                 ? (associatedAxis! as RenderDateTimeCategoryAxis)
                     .indexToDateTime(associateStart as int)
-                : associateStart));
+                : associateStart,
+          ),
+        );
       } else if (associatedAxis is RenderCategoryAxis) {
         final dynamic associateStart = plotBand.associatedAxisStart;
-        left = associatedAxis!.pointToPixel(associatedAxis!.actualValue(
+        left = associatedAxis!.pointToPixel(
+          associatedAxis!.actualValue(
             associateStart is String
-                ? (associatedAxis! as RenderCategoryAxis)
-                    .labels
-                    .indexOf(associateStart)
-                : associateStart));
+                ? (associatedAxis! as RenderCategoryAxis).labels.indexOf(
+                      associateStart,
+                    )
+                : associateStart,
+          ),
+        );
       } else {
         left = associatedAxis!.pointToPixel(
-            associatedAxis!.actualValue(plotBand.associatedAxisStart!));
+          associatedAxis!.actualValue(plotBand.associatedAxisStart!),
+        );
       }
     } else {
       if (associatedAxis is RenderLogarithmicAxis) {
         left = associatedAxis!.pointToPixel(
-            (associatedAxis! as RenderLogarithmicAxis)
-                .toPow(associatedAxis!.visibleRange!.minimum));
+          (associatedAxis! as RenderLogarithmicAxis).toPow(
+            associatedAxis!.visibleRange!.minimum,
+          ),
+        );
       } else {
-        left =
-            associatedAxis!.pointToPixel(associatedAxis!.visibleRange!.minimum);
+        left = associatedAxis!.pointToPixel(
+          associatedAxis!.visibleRange!.minimum,
+        );
       }
     }
 
     if (plotBand.associatedAxisEnd != null) {
       if (associatedAxis is RenderDateTimeCategoryAxis) {
         final dynamic associateEnd = plotBand.associatedAxisEnd;
-        right = associatedAxis!.pointToPixel(associatedAxis!.actualValue(
+        right = associatedAxis!.pointToPixel(
+          associatedAxis!.actualValue(
             associateEnd is num
                 ? (associatedAxis! as RenderDateTimeCategoryAxis)
                     .indexToDateTime(associateEnd as int)
-                : associateEnd));
+                : associateEnd,
+          ),
+        );
       } else if (associatedAxis is RenderCategoryAxis) {
         final dynamic associateEnd = plotBand.associatedAxisEnd;
         final num index = associateEnd is String
-            ? (associatedAxis! as RenderCategoryAxis)
-                .labels
-                .indexOf(associateEnd)
+            ? (associatedAxis! as RenderCategoryAxis).labels.indexOf(
+                  associateEnd,
+                )
             : associateEnd;
-        right = associatedAxis!.pointToPixel(associatedAxis!.actualValue(
-            index != -1 ? index : associatedAxis!.actualRange!.maximum));
+        right = associatedAxis!.pointToPixel(
+          associatedAxis!.actualValue(
+            index != -1 ? index : associatedAxis!.actualRange!.maximum,
+          ),
+        );
       } else {
         right = associatedAxis!.pointToPixel(
-            associatedAxis!.actualValue(plotBand.associatedAxisEnd!));
+          associatedAxis!.actualValue(plotBand.associatedAxisEnd!),
+        );
       }
     } else {
       if (associatedAxis is RenderLogarithmicAxis) {
         right = associatedAxis!.pointToPixel(
-            (associatedAxis! as RenderLogarithmicAxis)
-                .toPow(associatedAxis!.visibleRange!.maximum));
+          (associatedAxis! as RenderLogarithmicAxis).toPow(
+            associatedAxis!.visibleRange!.maximum,
+          ),
+        );
       } else {
-        right =
-            associatedAxis!.pointToPixel(associatedAxis!.visibleRange!.maximum);
+        right = associatedAxis!.pointToPixel(
+          associatedAxis!.visibleRange!.maximum,
+        );
       }
     }
 
@@ -3336,15 +3627,17 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
             final BoxParentData parentData =
                 parent!.parentData! as BoxParentData;
             final Rect parentBounds = parentData.offset & parent!.size;
-            parent!.behaviorArea!.showTooltip(TooltipInfo(
-              primaryPosition: localToGlobal(label.region!.topCenter),
-              secondaryPosition: localToGlobal(label.region!.bottomCenter),
-              text: label.text,
-              surfaceBounds: Rect.fromPoints(
-                parent!.localToGlobal(parentBounds.topLeft),
-                parent!.localToGlobal(parentBounds.bottomRight),
+            parent!.behaviorArea!.showTooltip(
+              TooltipInfo(
+                primaryPosition: localToGlobal(label.region!.topCenter),
+                secondaryPosition: localToGlobal(label.region!.bottomCenter),
+                text: label.text,
+                surfaceBounds: Rect.fromPoints(
+                  parent!.localToGlobal(parentBounds.topLeft),
+                  parent!.localToGlobal(parentBounds.bottomRight),
+                ),
               ),
-            ));
+            );
           }
           break;
         }
@@ -3364,15 +3657,17 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
             label.region!.contains(localPosition)) {
           final BoxParentData parentData = parent!.parentData! as BoxParentData;
           final Rect parentBounds = parentData.offset & parent!.size;
-          parent!.behaviorArea!.showTooltip(TooltipInfo(
-            primaryPosition: localToGlobal(label.region!.topCenter),
-            secondaryPosition: localToGlobal(label.region!.bottomCenter),
-            text: label.text,
-            surfaceBounds: Rect.fromPoints(
-              parent!.localToGlobal(parentBounds.topLeft),
-              parent!.localToGlobal(parentBounds.bottomRight),
+          parent!.behaviorArea!.showTooltip(
+            TooltipInfo(
+              primaryPosition: localToGlobal(label.region!.topCenter),
+              secondaryPosition: localToGlobal(label.region!.bottomCenter),
+              text: label.text,
+              surfaceBounds: Rect.fromPoints(
+                parent!.localToGlobal(parentBounds.topLeft),
+                parent!.localToGlobal(parentBounds.bottomRight),
+              ),
             ),
-          ));
+          );
           break;
         }
       }
@@ -3436,10 +3731,7 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
 }
 
 class DoubleRangeTween extends Tween<DoubleRange?> {
-  DoubleRangeTween({
-    super.begin,
-    super.end,
-  });
+  DoubleRangeTween({super.begin, super.end});
 
   @override
   DoubleRange? transform(double t) {
@@ -3495,7 +3787,9 @@ class DoubleRange {
 
   DoubleRange operator +(DoubleRange other) {
     return DoubleRange(
-        min(_minimum, other.minimum), max(_maximum, other.maximum));
+      min(_minimum, other.minimum),
+      max(_maximum, other.maximum),
+    );
   }
 
   DoubleRange copyWith({num? minimum, num? maximum}) {
@@ -3650,8 +3944,9 @@ abstract class _GridLineRenderer {
 
   @nonVirtual
   void onPaint(PaintingContext context, Offset offset) {
-    final Offset plotAreaGlobalOffset =
-        axis.parent!.localToGlobal(axis.parent!.plotAreaOffset);
+    final Offset plotAreaGlobalOffset = axis.parent!.localToGlobal(
+      axis.parent!.plotAreaOffset,
+    );
     final Offset plotAreaOffset = axis.globalToLocal(plotAreaGlobalOffset);
     context.canvas.save();
     context.canvas.clipRect(axis.parent!.plotAreaBounds);
@@ -3675,8 +3970,14 @@ class _HorizontalGridLineRenderer extends _GridLineRenderer {
     final MajorGridLines majorGridLines = axis.majorGridLines;
     final Color color =
         (majorGridLines.color ?? axis.chartThemeData!.majorGridLineColor)!;
-    _drawGridLines(context, offset, axis.majorTickPositions, color,
-        majorGridLines.width, majorGridLines.dashArray);
+    _drawGridLines(
+      context,
+      offset,
+      axis.majorTickPositions,
+      color,
+      majorGridLines.width,
+      majorGridLines.dashArray,
+    );
   }
 
   @override
@@ -3684,8 +3985,14 @@ class _HorizontalGridLineRenderer extends _GridLineRenderer {
     final MinorGridLines minorGridLines = axis.minorGridLines;
     final Color color =
         (minorGridLines.color ?? axis.chartThemeData!.minorGridLineColor)!;
-    _drawGridLines(context, offset, axis.minorTickPositions, color,
-        minorGridLines.width, minorGridLines.dashArray);
+    _drawGridLines(
+      context,
+      offset,
+      axis.minorTickPositions,
+      color,
+      minorGridLines.width,
+      minorGridLines.dashArray,
+    );
   }
 
   void _drawGridLines(
@@ -3742,8 +4049,14 @@ class _VerticalGridLineRenderer extends _GridLineRenderer {
     final MajorGridLines majorGridLines = axis.majorGridLines;
     final Color color =
         (majorGridLines.color ?? axis.chartThemeData!.majorGridLineColor)!;
-    _drawGridLines(context, offset, axis.majorTickPositions, color,
-        majorGridLines.width, majorGridLines.dashArray);
+    _drawGridLines(
+      context,
+      offset,
+      axis.majorTickPositions,
+      color,
+      majorGridLines.width,
+      majorGridLines.dashArray,
+    );
   }
 
   @override
@@ -3751,8 +4064,14 @@ class _VerticalGridLineRenderer extends _GridLineRenderer {
     final MinorGridLines minorGridLines = axis.minorGridLines;
     final Color color =
         (minorGridLines.color ?? axis.chartThemeData!.minorGridLineColor)!;
-    _drawGridLines(context, offset, axis.minorTickPositions, color,
-        minorGridLines.width, minorGridLines.dashArray);
+    _drawGridLines(
+      context,
+      offset,
+      axis.minorTickPositions,
+      color,
+      minorGridLines.width,
+      minorGridLines.dashArray,
+    );
   }
 
   void _drawGridLines(
@@ -3853,14 +4172,18 @@ abstract class _PlotBandRenderer {
     _drawPlotBand(context, offset);
   }
 
-  void _drawPlotBand(PaintingContext context, Offset offset,
-      {bool shouldRenderAboveSeries = false}) {
+  void _drawPlotBand(
+    PaintingContext context,
+    Offset offset, {
+    bool shouldRenderAboveSeries = false,
+  }) {
     if (axis.visiblePlotBands == null || axis.visiblePlotBands!.isEmpty) {
       return;
     }
 
-    final Offset plotAreaGlobalOffset =
-        axis.parent!.localToGlobal(axis.parent!.plotAreaOffset);
+    final Offset plotAreaGlobalOffset = axis.parent!.localToGlobal(
+      axis.parent!.plotAreaOffset,
+    );
     final Offset plotAreaOffset = axis.globalToLocal(plotAreaGlobalOffset);
     offset += plotAreaOffset;
     context.canvas.save();
@@ -3873,7 +4196,7 @@ abstract class _PlotBandRenderer {
           paint.shader = plotBand.gradient!.createShader(bounds);
         } else {
           if (plotBand.opacity < 1.0) {
-            paint.color = plotBand.color.withOpacity(plotBand.opacity);
+            paint.color = plotBand.color.withValues(alpha: plotBand.opacity);
           } else {
             paint.color = plotBand.color;
           }
@@ -3887,7 +4210,7 @@ abstract class _PlotBandRenderer {
             plotBand.borderColor != Colors.transparent) {
           paint
             ..color = plotBand.opacity < 1.0
-                ? plotBand.borderColor.withOpacity(plotBand.opacity)
+                ? plotBand.borderColor.withValues(alpha: plotBand.opacity)
                 : plotBand.borderColor
             ..strokeWidth = plotBand.borderWidth
             ..style = PaintingStyle.stroke;
@@ -3925,8 +4248,12 @@ abstract class _PlotBandRenderer {
     if (bounds.top > bounds.bottom) {
       // Top value is always greater than the bottom value. So vertical
       // alignment is working oppositely, hence swapped the value.
-      bounds =
-          Rect.fromLTRB(bounds.left, bounds.bottom, bounds.right, bounds.top);
+      bounds = Rect.fromLTRB(
+        bounds.left,
+        bounds.bottom,
+        bounds.right,
+        bounds.top,
+      );
     }
 
     switch (plotBand.yAlign) {
@@ -3953,8 +4280,9 @@ class _HorizontalPlotBandRenderer extends _PlotBandRenderer {
     if (plotBand.text.isNotEmpty) {
       TextStyle style = plotBand.textStyle;
       if (plotBand.opacity < 1.0) {
-        style =
-            style.copyWith(color: style.color?.withOpacity(plotBand.opacity));
+        style = style.copyWith(
+          color: style.color?.withValues(alpha: plotBand.opacity),
+        );
       }
       final TextSpan span = TextSpan(text: plotBand.text, style: style);
       _textPainter
@@ -3962,8 +4290,11 @@ class _HorizontalPlotBandRenderer extends _PlotBandRenderer {
         ..textAlign = TextAlign.center
         ..textDirection = TextDirection.ltr
         ..layout();
-      final Offset position =
-          _textPosition(plotBand, bounds, _textPainter.size);
+      final Offset position = _textPosition(
+        plotBand,
+        bounds,
+        _textPainter.size,
+      );
       if (plotBand.textAngle == 0) {
         _textPainter.paint(context.canvas, position);
       } else {
@@ -3988,8 +4319,9 @@ class _VerticalPlotBandRenderer extends _PlotBandRenderer {
     if (plotBand.text.isNotEmpty) {
       TextStyle style = plotBand.textStyle;
       if (plotBand.opacity < 1.0) {
-        style =
-            style.copyWith(color: style.color?.withOpacity(plotBand.opacity));
+        style = style.copyWith(
+          color: style.color?.withValues(alpha: plotBand.opacity),
+        );
       }
       final TextSpan span = TextSpan(text: plotBand.text, style: style);
       _textPainter
@@ -3997,8 +4329,11 @@ class _VerticalPlotBandRenderer extends _PlotBandRenderer {
         ..textAlign = TextAlign.center
         ..textDirection = TextDirection.ltr
         ..layout();
-      final Offset position =
-          _textPosition(plotBand, bounds, _textPainter.size);
+      final Offset position = _textPosition(
+        plotBand,
+        bounds,
+        _textPainter.size,
+      );
       if (plotBand.textAngle == 0) {
         _textPainter.paint(context.canvas, position);
       } else {
@@ -4173,6 +4508,14 @@ abstract class _AxisRenderer {
     double multilevelLabelPadding = 0.0;
     double titlePadding = 0.0;
 
+    // The `labelsExtent` defines the space between the axis line and the title,
+    // if its value exceeds the maximum size of the label.
+    final double labelsExtent = axis.labelsExtent ?? 0.0;
+    double labelsExtentPadding = 0.0;
+    if (maxLabelSize < labelsExtent) {
+      labelsExtentPadding = labelsExtent - maxLabelSize;
+    }
+
     double outerSize = 0.0;
 
     // Normal order
@@ -4195,16 +4538,18 @@ abstract class _AxisRenderer {
       titlePadding = multilevelLabelPadding +
           outerMultilevelLabelSize +
           effectiveMultilevelBorderSize +
+          labelsExtentPadding +
           titleGap;
       _axisBorderSize = multilevelLabelPadding - outerMultilevelLabelGap;
       outerSize = titlePadding + titleSize;
     } else {
       titlePadding = 0.0;
-      multilevelLabelPadding =
-          titleSize + titleGap + effectiveMultilevelBorderSize;
+      multilevelLabelPadding = titleSize +
+          titleGap +
+          labelsExtentPadding +
+          effectiveMultilevelBorderSize;
       borderPadding = multilevelLabelPadding +
           outerMultilevelLabelSize +
-          // effectiveMultilevelBorderSize +
           outerMultilevelLabelGap +
           effectiveBorderSize;
       labelPadding = borderPadding + outerBorderGap;
@@ -4322,8 +4667,9 @@ abstract class _AxisRenderer {
     final Rect clipRect = axis.tickPosition == TickPosition.inside
         ? axis.parent!.plotAreaBounds
         : (axis.parentData! as CartesianAxesParentData).offset & axis.size;
-    final Rect extendedClipRect = clipRect
-        .inflate(max(axis.majorTickLines.size, axis.minorTickLines.size) / 2);
+    final Rect extendedClipRect = clipRect.inflate(
+      max(axis.majorTickLines.size, axis.minorTickLines.size) / 2,
+    );
     // HACK: If the ouput renders in html web renderer, y axis labels, ticks
     // and axis line hide. To avoid this y axis hide, we called canvas save
     // two times.
@@ -4367,6 +4713,11 @@ class _HorizontalAxisRenderer extends _AxisRenderer {
 
   @override
   double _labelsMaxSize() {
+    if (axis.effectiveLabelIntersectAction ==
+        AxisLabelIntersectAction.multipleRows) {
+      return _multipleRowsLabelsMaxSize();
+    }
+
     double maxHeight = 0.0;
     final int length = axis.visibleLabels.length;
     for (int i = 0; i < length; i++) {
@@ -4375,6 +4726,45 @@ class _HorizontalAxisRenderer extends _AxisRenderer {
     }
 
     return maxHeight;
+  }
+
+  double _multipleRowsLabelsMaxSize() {
+    final List<AxisLabel> visibleLabels = axis.visibleLabels;
+    // Calculates the max height for each row based on the _rowIndex.
+    final Map<int, double> rowMaxHeights = {};
+    for (final AxisLabel current in visibleLabels) {
+      final double labelHeight = current.labelSize.height;
+      final int rowIndex = current._rowIndex;
+      if (rowMaxHeights.containsKey(rowIndex)) {
+        rowMaxHeights[rowIndex] = max(rowMaxHeights[rowIndex]!, labelHeight);
+      } else {
+        rowMaxHeights[rowIndex] = labelHeight;
+      }
+    }
+
+    // Add 3 spacing between rows when rendering labels.
+    if (rowMaxHeights.length > 1) {
+      for (final int rowIndex in rowMaxHeights.keys) {
+        rowMaxHeights[rowIndex] = rowMaxHeights[rowIndex]! + 3;
+      }
+    }
+
+    // Set current label _rowSize using cumulative height of previous rows.
+    for (final AxisLabel current in visibleLabels) {
+      final int rowIndex = current._rowIndex;
+      if (rowIndex > 0) {
+        double cumulativeHeight = 0.0;
+        for (int i = 0; i < rowIndex; i++) {
+          if (rowMaxHeights.containsKey(i)) {
+            cumulativeHeight += rowMaxHeights[i]!;
+          }
+        }
+        current._prevRowSize = Size(current.labelSize.width, cumulativeHeight);
+      }
+    }
+
+    // Calculate the overall max height by summing the max heights of all rows.
+    return rowMaxHeights.values.fold(0.0, (sum, height) => sum + height);
   }
 
   @override
@@ -4474,7 +4864,10 @@ class _HorizontalAxisRenderer extends _AxisRenderer {
       }
     }
 
+    final bool isMultipleRows = action == AxisLabelIntersectAction.multipleRows;
     final bool isOutSide = axis.labelPosition == ChartDataLabelPosition.outside;
+    final bool normalOrder = (!axis.invertElementsOrder && isOutSide) ||
+        (axis.invertElementsOrder && !isOutSide);
     final List<AxisLabel> axisLabels = axis.visibleLabels;
     for (final AxisLabel label in axisLabels) {
       if (!label.isVisible || label.position == null || label.position!.isNaN) {
@@ -4482,23 +4875,39 @@ class _HorizontalAxisRenderer extends _AxisRenderer {
       }
 
       double dy = labelOffset.dy;
-      if ((axis.invertElementsOrder && isOutSide) ||
-          (!axis.invertElementsOrder && !isOutSide)) {
+      if (!normalOrder) {
         dy += _maxLabelSize - label.labelSize.height;
+        if (isMultipleRows) {
+          dy -= label._prevRowSize.height;
+        }
+      } else {
+        if (isMultipleRows) {
+          dy += label._prevRowSize.height;
+        }
       }
 
       Offset position = Offset(labelOffset.dx + label.position!, dy);
-      label.region = Rect.fromLTWH(position.dx, position.dy,
-          label.labelSize.width, label.labelSize.height);
+      label.region = Rect.fromLTWH(
+        position.dx,
+        position.dy,
+        label.labelSize.width,
+        label.labelSize.height,
+      );
       position += offset;
       _drawLabel(context, position, label, rotationAngle);
     }
   }
 
-  void _drawLabel(PaintingContext context, Offset position, AxisLabel label,
-      int rotationAngle) {
-    final TextSpan span =
-        TextSpan(text: label.renderText, style: label.labelStyle);
+  void _drawLabel(
+    PaintingContext context,
+    Offset position,
+    AxisLabel label,
+    int rotationAngle,
+  ) {
+    final TextSpan span = TextSpan(
+      text: label.renderText,
+      style: label.labelStyle,
+    );
     _textPainter
       ..text = span
       ..textAlign = TextAlign.center
@@ -4509,11 +4918,15 @@ class _HorizontalAxisRenderer extends _AxisRenderer {
     } else {
       context.canvas
         ..save()
-        ..translate(position.dx + label.labelSize.width / 2,
-            position.dy + label.labelSize.height / 2)
+        ..translate(
+          position.dx + label.labelSize.width / 2,
+          position.dy + label.labelSize.height / 2,
+        )
         ..rotate(degreeToRadian(rotationAngle));
-      _textPainter.paint(context.canvas,
-          Offset(-_textPainter.size.width / 2, -_textPainter.size.height / 2));
+      _textPainter.paint(
+        context.canvas,
+        Offset(-_textPainter.size.width / 2, -_textPainter.size.height / 2),
+      );
       context.canvas.restore();
     }
   }
@@ -4583,31 +4996,40 @@ class _HorizontalAxisRenderer extends _AxisRenderer {
         }
 
         final TextSpan span = TextSpan(
-            text: label.trimmedText,
-            style: label.style.copyWith(
-                color:
-                    label.style.color ?? axis.chartThemeData!.axisLabelColor));
+          text: label.trimmedText,
+          style: label.style.copyWith(
+            color: label.style.color ?? axis.chartThemeData!.axisLabelColor,
+          ),
+        );
         _textPainter
           ..text = span
           ..textAlign = TextAlign.center
           ..textDirection = TextDirection.ltr
           ..layout();
-        final Rect bounds = Rect.fromLTWH(offset.dx + label.region.left,
-            top + label.region.top, label.region.width, height);
+        final Rect bounds = Rect.fromLTWH(
+          offset.dx + label.region.left,
+          top + label.region.top,
+          label.region.width,
+          height,
+        );
         _multilevelLabelBorderShape.onPaint(
-            context, borderType, bounds, _textPainter, paint, axis);
+          context,
+          borderType,
+          bounds,
+          _textPainter,
+          paint,
+          axis,
+        );
       }
     }
   }
 
   @override
   void _drawTitle(PaintingContext context, Offset offset) {
-    final TextStyle textStyle =
-        axis.chartThemeData!.axisTitleTextStyle!.merge(axis.title.textStyle);
-    final TextSpan span = TextSpan(
-      text: axis.title.text,
-      style: textStyle,
+    final TextStyle textStyle = axis.chartThemeData!.axisTitleTextStyle!.merge(
+      axis.title.textStyle,
     );
+    final TextSpan span = TextSpan(text: axis.title.text, style: textStyle);
     _textPainter
       ..text = span
       ..textAlign = TextAlign.center
@@ -4765,17 +5187,27 @@ class _VerticalAxisRenderer extends _AxisRenderer {
       }
 
       Offset position = Offset(dx, labelOffset.dy + label.position!);
-      label.region = Rect.fromLTWH(position.dx, position.dy,
-          label.labelSize.width, label.labelSize.height);
+      label.region = Rect.fromLTWH(
+        position.dx,
+        position.dy,
+        label.labelSize.width,
+        label.labelSize.height,
+      );
       position += offset;
       _drawLabel(context, position, label, rotationAngle);
     }
   }
 
-  void _drawLabel(PaintingContext context, Offset position, AxisLabel label,
-      int rotationAngle) {
-    final TextSpan span =
-        TextSpan(text: label.renderText, style: label.labelStyle);
+  void _drawLabel(
+    PaintingContext context,
+    Offset position,
+    AxisLabel label,
+    int rotationAngle,
+  ) {
+    final TextSpan span = TextSpan(
+      text: label.renderText,
+      style: label.labelStyle,
+    );
     _textPainter
       ..text = span
       ..textAlign = TextAlign.center
@@ -4786,11 +5218,15 @@ class _VerticalAxisRenderer extends _AxisRenderer {
     } else {
       context.canvas
         ..save()
-        ..translate(position.dx + label.labelSize.width / 2,
-            position.dy + label.labelSize.height / 2)
+        ..translate(
+          position.dx + label.labelSize.width / 2,
+          position.dy + label.labelSize.height / 2,
+        )
         ..rotate(degreeToRadian(rotationAngle));
-      _textPainter.paint(context.canvas,
-          Offset(-_textPainter.size.width / 2, -_textPainter.size.height / 2));
+      _textPainter.paint(
+        context.canvas,
+        Offset(-_textPainter.size.width / 2, -_textPainter.size.height / 2),
+      );
       context.canvas.restore();
     }
   }
@@ -4860,19 +5296,30 @@ class _VerticalAxisRenderer extends _AxisRenderer {
         }
 
         final TextSpan span = TextSpan(
-            text: label.trimmedText,
-            style: label.style.copyWith(
-                color:
-                    label.style.color ?? axis.chartThemeData!.axisLabelColor));
+          text: label.trimmedText,
+          style: label.style.copyWith(
+            color: label.style.color ?? axis.chartThemeData!.axisLabelColor,
+          ),
+        );
         _textPainter
           ..text = span
           ..textAlign = TextAlign.center
           ..textDirection = TextDirection.ltr
           ..layout();
-        final Rect bounds = Rect.fromLTWH(left + label.region.left,
-            offset.dy + label.region.top, width, label.region.height);
+        final Rect bounds = Rect.fromLTWH(
+          left + label.region.left,
+          offset.dy + label.region.top,
+          width,
+          label.region.height,
+        );
         _multilevelLabelBorderShape.onPaint(
-            context, borderType, bounds, _textPainter, paint, axis);
+          context,
+          borderType,
+          bounds,
+          _textPainter,
+          paint,
+          axis,
+        );
       }
     }
   }
@@ -4880,8 +5327,9 @@ class _VerticalAxisRenderer extends _AxisRenderer {
   @override
   void _drawTitle(PaintingContext context, Offset offset) {
     final int rotationAngle = axis.invertElementsOrder ? 270 : 90;
-    final TextStyle textStyle =
-        axis.chartThemeData!.axisTitleTextStyle!.merge(axis.title.textStyle);
+    final TextStyle textStyle = axis.chartThemeData!.axisTitleTextStyle!.merge(
+      axis.title.textStyle,
+    );
     final TextSpan span = TextSpan(text: axis.title.text, style: textStyle);
     _textPainter
       ..text = span
@@ -4966,52 +5414,94 @@ abstract class _MultilevelLabelBorderShape {
         break;
       case MultiLevelBorderType.withoutTopAndBottom:
         _drawBorderWithoutTopAndBottom(
-            context, bounds, labelPainter, borderPaint);
+          context,
+          bounds,
+          labelPainter,
+          borderPaint,
+        );
         break;
       case MultiLevelBorderType.squareBrace:
         _drawSquareBraceBorder(
-            context, bounds, labelPainter, borderPaint, invertElementsOrder);
+          context,
+          bounds,
+          labelPainter,
+          borderPaint,
+          invertElementsOrder,
+        );
         break;
       case MultiLevelBorderType.curlyBrace:
         _drawCurlyBraceBorder(
-            context, bounds, labelPainter, borderPaint, invertElementsOrder);
+          context,
+          bounds,
+          labelPainter,
+          borderPaint,
+          invertElementsOrder,
+        );
         break;
     }
     context.canvas.restore();
   }
 
-  void _drawRectangleBorder(PaintingContext context, Rect bounds,
-      TextPainter labelPainter, Paint paint) {
+  void _drawRectangleBorder(
+    PaintingContext context,
+    Rect bounds,
+    TextPainter labelPainter,
+    Paint paint,
+  ) {
     context.canvas.drawRect(bounds, paint);
     _drawLabelAtRectangleBorderCenter(context, labelPainter, bounds);
   }
 
   void _drawLabelAtRectangleBorderCenter(
-      PaintingContext context, TextPainter labelPainter, Rect bounds) {
+    PaintingContext context,
+    TextPainter labelPainter,
+    Rect bounds,
+  ) {
     labelPainter.paint(
-        context.canvas,
-        bounds.center.translate(
-            -labelPainter.size.width / 2, -labelPainter.size.height / 2));
+      context.canvas,
+      bounds.center.translate(
+        -labelPainter.size.width / 2,
+        -labelPainter.size.height / 2,
+      ),
+    );
   }
 
   @protected
-  void _drawBorderWithoutTopAndBottom(PaintingContext context, Rect bounds,
-      TextPainter labelPainter, Paint paint);
+  void _drawBorderWithoutTopAndBottom(
+    PaintingContext context,
+    Rect bounds,
+    TextPainter labelPainter,
+    Paint paint,
+  );
 
   @protected
-  void _drawSquareBraceBorder(PaintingContext context, Rect bounds,
-      TextPainter labelPainter, Paint paint, bool isOpposed);
+  void _drawSquareBraceBorder(
+    PaintingContext context,
+    Rect bounds,
+    TextPainter labelPainter,
+    Paint paint,
+    bool isOpposed,
+  );
 
   @protected
-  void _drawCurlyBraceBorder(PaintingContext context, Rect bounds,
-      TextPainter labelPainter, Paint paint, bool isOpposed);
+  void _drawCurlyBraceBorder(
+    PaintingContext context,
+    Rect bounds,
+    TextPainter labelPainter,
+    Paint paint,
+    bool isOpposed,
+  );
 }
 
 class _HorizontalMultilevelLabelBorderShape
     extends _MultilevelLabelBorderShape {
   @override
-  void _drawBorderWithoutTopAndBottom(PaintingContext context, Rect bounds,
-      TextPainter labelPainter, Paint paint) {
+  void _drawBorderWithoutTopAndBottom(
+    PaintingContext context,
+    Rect bounds,
+    TextPainter labelPainter,
+    Paint paint,
+  ) {
     context.canvas
       ..drawLine(bounds.topLeft, bounds.bottomLeft, paint)
       ..drawLine(bounds.topRight, bounds.bottomRight, paint);
@@ -5026,10 +5516,14 @@ class _HorizontalMultilevelLabelBorderShape
     Paint paint,
     bool isOpposed,
   ) {
-    final Offset labelOffset = bounds.center
-        .translate(-labelPainter.size.width / 2, -labelPainter.size.height / 2);
-    Offset labelStart =
-        labelOffset.translate(0.0, labelPainter.size.height / 2);
+    final Offset labelOffset = bounds.center.translate(
+      -labelPainter.size.width / 2,
+      -labelPainter.size.height / 2,
+    );
+    Offset labelStart = labelOffset.translate(
+      0.0,
+      labelPainter.size.height / 2,
+    );
     Offset labelEnd = labelStart.translate(labelPainter.size.width, 0.0);
 
     Offset topLeft = bounds.topLeft;
@@ -5071,8 +5565,12 @@ class _HorizontalMultilevelLabelBorderShape
     }
   }
 
-  void _drawNormalCurlyBraceBorder(Rect bounds, PaintingContext context,
-      TextPainter labelPainter, Paint paint) {
+  void _drawNormalCurlyBraceBorder(
+    Rect bounds,
+    PaintingContext context,
+    TextPainter labelPainter,
+    Paint paint,
+  ) {
     final Path path = Path();
     double left = bounds.left;
     double right = bounds.right;
@@ -5083,54 +5581,78 @@ class _HorizontalMultilevelLabelBorderShape
     }
 
     final Rect startCurveRegion = Rect.fromLTWH(
-        left, bounds.top, _curveBraceCurveSize, _curveBraceCurveSize);
+      left,
+      bounds.top,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
     final Rect centerStartCurveRegion = Rect.fromLTWH(
-        bounds.center.dx - _curveBraceCurveSize,
-        startCurveRegion.bottom,
-        _curveBraceCurveSize,
-        _curveBraceCurveSize);
+      bounds.center.dx - _curveBraceCurveSize,
+      startCurveRegion.bottom,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
 
     path
       ..moveTo(startCurveRegion.left, startCurveRegion.top)
       ..quadraticBezierTo(
-          startCurveRegion.bottomLeft.dx,
-          startCurveRegion.bottomLeft.dy,
-          startCurveRegion.bottomRight.dx,
-          startCurveRegion.bottomRight.dy)
+        startCurveRegion.bottomLeft.dx,
+        startCurveRegion.bottomLeft.dy,
+        startCurveRegion.bottomRight.dx,
+        startCurveRegion.bottomRight.dy,
+      )
       ..lineTo(centerStartCurveRegion.left, centerStartCurveRegion.top)
       ..quadraticBezierTo(
-          centerStartCurveRegion.topRight.dx,
-          centerStartCurveRegion.topRight.dy,
-          centerStartCurveRegion.bottomRight.dx,
-          centerStartCurveRegion.bottomRight.dy);
+        centerStartCurveRegion.topRight.dx,
+        centerStartCurveRegion.topRight.dy,
+        centerStartCurveRegion.bottomRight.dx,
+        centerStartCurveRegion.bottomRight.dy,
+      );
 
-    final Rect centerEndCurveRegion = Rect.fromLTWH(bounds.center.dx,
-        centerStartCurveRegion.top, _curveBraceCurveSize, _curveBraceCurveSize);
-    final Rect endCurveRegion = Rect.fromLTWH(right - _curveBraceCurveSize,
-        startCurveRegion.top, _curveBraceCurveSize, _curveBraceCurveSize);
+    final Rect centerEndCurveRegion = Rect.fromLTWH(
+      bounds.center.dx,
+      centerStartCurveRegion.top,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
+    final Rect endCurveRegion = Rect.fromLTWH(
+      right - _curveBraceCurveSize,
+      startCurveRegion.top,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
 
     path
       ..quadraticBezierTo(
-          centerEndCurveRegion.topLeft.dx,
-          centerEndCurveRegion.topLeft.dy,
-          centerEndCurveRegion.topRight.dx,
-          centerEndCurveRegion.topRight.dy)
+        centerEndCurveRegion.topLeft.dx,
+        centerEndCurveRegion.topLeft.dy,
+        centerEndCurveRegion.topRight.dx,
+        centerEndCurveRegion.topRight.dy,
+      )
       ..lineTo(endCurveRegion.left, endCurveRegion.bottom)
       ..quadraticBezierTo(
-          endCurveRegion.bottomRight.dx,
-          endCurveRegion.bottomRight.dy,
-          endCurveRegion.topRight.dx,
-          endCurveRegion.topRight.dy);
+        endCurveRegion.bottomRight.dx,
+        endCurveRegion.bottomRight.dy,
+        endCurveRegion.topRight.dx,
+        endCurveRegion.topRight.dy,
+      );
     context.canvas.drawPath(path, paint);
     // TODO(VijayakumarM): Add label padding.
     labelPainter.paint(
-        context.canvas,
-        Offset(bounds.center.dx - labelPainter.size.width / 2,
-            bounds.top + 2 * _curveBraceCurveSize));
+      context.canvas,
+      Offset(
+        bounds.center.dx - labelPainter.size.width / 2,
+        bounds.top + 2 * _curveBraceCurveSize,
+      ),
+    );
   }
 
-  void _drawOpposedCurlyBraceBorder(Rect bounds, PaintingContext context,
-      TextPainter labelPainter, Paint paint) {
+  void _drawOpposedCurlyBraceBorder(
+    Rect bounds,
+    PaintingContext context,
+    TextPainter labelPainter,
+    Paint paint,
+  ) {
     final Path path = Path();
     double left = bounds.left;
     double right = bounds.right;
@@ -5141,58 +5663,78 @@ class _HorizontalMultilevelLabelBorderShape
     }
 
     final Rect startCurveRegion = Rect.fromLTWH(
-        left,
-        bounds.bottom - _curveBraceCurveSize,
-        _curveBraceCurveSize,
-        _curveBraceCurveSize);
+      left,
+      bounds.bottom - _curveBraceCurveSize,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
     final Rect centerStartCurveRegion = Rect.fromLTWH(
-        bounds.center.dx - _curveBraceCurveSize,
-        startCurveRegion.top - _curveBraceCurveSize,
-        _curveBraceCurveSize,
-        _curveBraceCurveSize);
+      bounds.center.dx - _curveBraceCurveSize,
+      startCurveRegion.top - _curveBraceCurveSize,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
 
     path
       ..moveTo(startCurveRegion.left, startCurveRegion.bottom)
       ..quadraticBezierTo(
-          startCurveRegion.topLeft.dx,
-          startCurveRegion.topLeft.dy,
-          startCurveRegion.topRight.dx,
-          startCurveRegion.topRight.dy)
+        startCurveRegion.topLeft.dx,
+        startCurveRegion.topLeft.dy,
+        startCurveRegion.topRight.dx,
+        startCurveRegion.topRight.dy,
+      )
       ..lineTo(centerStartCurveRegion.left, centerStartCurveRegion.bottom)
       ..quadraticBezierTo(
-          centerStartCurveRegion.bottomRight.dx,
-          centerStartCurveRegion.bottomRight.dy,
-          centerStartCurveRegion.topRight.dx,
-          centerStartCurveRegion.topRight.dy);
+        centerStartCurveRegion.bottomRight.dx,
+        centerStartCurveRegion.bottomRight.dy,
+        centerStartCurveRegion.topRight.dx,
+        centerStartCurveRegion.topRight.dy,
+      );
 
-    final Rect centerEndCurveRegion = Rect.fromLTWH(bounds.center.dx,
-        centerStartCurveRegion.top, _curveBraceCurveSize, _curveBraceCurveSize);
-    final Rect endCurveRegion = Rect.fromLTWH(right - _curveBraceCurveSize,
-        startCurveRegion.top, _curveBraceCurveSize, _curveBraceCurveSize);
+    final Rect centerEndCurveRegion = Rect.fromLTWH(
+      bounds.center.dx,
+      centerStartCurveRegion.top,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
+    final Rect endCurveRegion = Rect.fromLTWH(
+      right - _curveBraceCurveSize,
+      startCurveRegion.top,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
 
     path
       ..quadraticBezierTo(
-          centerEndCurveRegion.bottomLeft.dx,
-          centerEndCurveRegion.bottomLeft.dy,
-          centerEndCurveRegion.bottomRight.dx,
-          centerEndCurveRegion.bottomRight.dy)
+        centerEndCurveRegion.bottomLeft.dx,
+        centerEndCurveRegion.bottomLeft.dy,
+        centerEndCurveRegion.bottomRight.dx,
+        centerEndCurveRegion.bottomRight.dy,
+      )
       ..lineTo(endCurveRegion.left, endCurveRegion.top)
       ..quadraticBezierTo(
-          endCurveRegion.topRight.dx,
-          endCurveRegion.topRight.dy,
-          endCurveRegion.bottomRight.dx,
-          endCurveRegion.bottomRight.dy);
+        endCurveRegion.topRight.dx,
+        endCurveRegion.topRight.dy,
+        endCurveRegion.bottomRight.dx,
+        endCurveRegion.bottomRight.dy,
+      );
     context.canvas.drawPath(path, paint);
     // TODO(VijayakumarM): Add label padding.
-    labelPainter.paint(context.canvas,
-        Offset(bounds.center.dx - labelPainter.size.width / 2, bounds.top));
+    labelPainter.paint(
+      context.canvas,
+      Offset(bounds.center.dx - labelPainter.size.width / 2, bounds.top),
+    );
   }
 }
 
 class _VerticalMultilevelLabelBorderShape extends _MultilevelLabelBorderShape {
   @override
-  void _drawBorderWithoutTopAndBottom(PaintingContext context, Rect bounds,
-      TextPainter labelPainter, Paint paint) {
+  void _drawBorderWithoutTopAndBottom(
+    PaintingContext context,
+    Rect bounds,
+    TextPainter labelPainter,
+    Paint paint,
+  ) {
     context.canvas
       ..drawLine(bounds.topLeft, bounds.topRight, paint)
       ..drawLine(bounds.bottomLeft, bounds.bottomRight, paint);
@@ -5210,11 +5752,15 @@ class _VerticalMultilevelLabelBorderShape extends _MultilevelLabelBorderShape {
     Offset topLeft = bounds.topLeft;
     Offset bottomLeft = bounds.bottomLeft;
 
-    final Offset labelOffset = bounds.center
-        .translate(-labelPainter.size.width / 2, -labelPainter.size.height / 2);
+    final Offset labelOffset = bounds.center.translate(
+      -labelPainter.size.width / 2,
+      -labelPainter.size.height / 2,
+    );
     final double halfLabelWidth = labelPainter.size.width / 2;
-    Offset labelStart =
-        labelOffset.translate(halfLabelWidth, labelPainter.size.height);
+    Offset labelStart = labelOffset.translate(
+      halfLabelWidth,
+      labelPainter.size.height,
+    );
     Offset labelEnd = labelOffset.translate(halfLabelWidth, 0.0);
 
     // Handling axis inversed.
@@ -5254,8 +5800,12 @@ class _VerticalMultilevelLabelBorderShape extends _MultilevelLabelBorderShape {
     }
   }
 
-  void _drawNormalCurlyBraceBorder(Rect bounds, PaintingContext context,
-      TextPainter labelPainter, Paint paint) {
+  void _drawNormalCurlyBraceBorder(
+    Rect bounds,
+    PaintingContext context,
+    TextPainter labelPainter,
+    Paint paint,
+  ) {
     final Path path = Path();
     double top = bounds.top;
     double bottom = bounds.bottom;
@@ -5267,57 +5817,78 @@ class _VerticalMultilevelLabelBorderShape extends _MultilevelLabelBorderShape {
     }
 
     final Rect startCurveRegion = Rect.fromLTWH(
-        bounds.left, top, _curveBraceCurveSize, _curveBraceCurveSize);
+      bounds.left,
+      top,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
     final Rect centerStartCurveRegion = Rect.fromLTWH(
-        startCurveRegion.left + _curveBraceCurveSize,
-        bounds.center.dy - _curveBraceCurveSize,
-        _curveBraceCurveSize,
-        _curveBraceCurveSize);
+      startCurveRegion.left + _curveBraceCurveSize,
+      bounds.center.dy - _curveBraceCurveSize,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
 
     path
       ..moveTo(startCurveRegion.left, startCurveRegion.top)
       ..quadraticBezierTo(
-          startCurveRegion.topRight.dx,
-          startCurveRegion.topRight.dy,
-          startCurveRegion.bottomRight.dx,
-          startCurveRegion.bottomRight.dy)
+        startCurveRegion.topRight.dx,
+        startCurveRegion.topRight.dy,
+        startCurveRegion.bottomRight.dx,
+        startCurveRegion.bottomRight.dy,
+      )
       ..lineTo(centerStartCurveRegion.left, centerStartCurveRegion.top)
       ..quadraticBezierTo(
-          centerStartCurveRegion.bottomLeft.dx,
-          centerStartCurveRegion.bottomLeft.dy,
-          centerStartCurveRegion.bottomRight.dx,
-          centerStartCurveRegion.bottomRight.dy);
+        centerStartCurveRegion.bottomLeft.dx,
+        centerStartCurveRegion.bottomLeft.dy,
+        centerStartCurveRegion.bottomRight.dx,
+        centerStartCurveRegion.bottomRight.dy,
+      );
 
-    final Rect centerEndCurveRegion = Rect.fromLTWH(centerStartCurveRegion.left,
-        bounds.center.dy, _curveBraceCurveSize, _curveBraceCurveSize);
+    final Rect centerEndCurveRegion = Rect.fromLTWH(
+      centerStartCurveRegion.left,
+      bounds.center.dy,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
     final Rect endCurveRegion = Rect.fromLTWH(
-        startCurveRegion.left,
-        bottom - _curveBraceCurveSize,
-        _curveBraceCurveSize,
-        _curveBraceCurveSize);
+      startCurveRegion.left,
+      bottom - _curveBraceCurveSize,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
 
     path
       ..quadraticBezierTo(
-          centerEndCurveRegion.topLeft.dx,
-          centerEndCurveRegion.topLeft.dy,
-          centerEndCurveRegion.bottomLeft.dx,
-          centerEndCurveRegion.bottomLeft.dy)
+        centerEndCurveRegion.topLeft.dx,
+        centerEndCurveRegion.topLeft.dy,
+        centerEndCurveRegion.bottomLeft.dx,
+        centerEndCurveRegion.bottomLeft.dy,
+      )
       ..lineTo(endCurveRegion.right, endCurveRegion.top)
       ..quadraticBezierTo(
-          endCurveRegion.bottomRight.dx,
-          endCurveRegion.bottomRight.dy,
-          endCurveRegion.bottomLeft.dx,
-          endCurveRegion.bottomLeft.dy);
+        endCurveRegion.bottomRight.dx,
+        endCurveRegion.bottomRight.dy,
+        endCurveRegion.bottomLeft.dx,
+        endCurveRegion.bottomLeft.dy,
+      );
     context.canvas.drawPath(path, paint);
     // TODO(VijayakumarM): Add label padding.
     labelPainter.paint(
-        context.canvas,
-        Offset(bounds.left + 2 * _curveBraceCurveSize,
-            bounds.center.dy - labelPainter.size.height / 2));
+      context.canvas,
+      Offset(
+        bounds.left + 2 * _curveBraceCurveSize,
+        bounds.center.dy - labelPainter.size.height / 2,
+      ),
+    );
   }
 
-  void _drawOpposedCurlyBraceBorder(Rect bounds, PaintingContext context,
-      TextPainter labelPainter, Paint paint) {
+  void _drawOpposedCurlyBraceBorder(
+    Rect bounds,
+    PaintingContext context,
+    TextPainter labelPainter,
+    Paint paint,
+  ) {
     final Path path = Path();
     double top = bounds.top;
     double bottom = bounds.bottom;
@@ -5329,54 +5900,67 @@ class _VerticalMultilevelLabelBorderShape extends _MultilevelLabelBorderShape {
     }
 
     final Rect startCurveRegion = Rect.fromLTWH(
-        bounds.right - _curveBraceCurveSize,
-        top,
-        _curveBraceCurveSize,
-        _curveBraceCurveSize);
+      bounds.right - _curveBraceCurveSize,
+      top,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
     final Rect centerStartCurveRegion = Rect.fromLTWH(
-        startCurveRegion.left - _curveBraceCurveSize,
-        bounds.center.dy - _curveBraceCurveSize,
-        _curveBraceCurveSize,
-        _curveBraceCurveSize);
+      startCurveRegion.left - _curveBraceCurveSize,
+      bounds.center.dy - _curveBraceCurveSize,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
 
     path
       ..moveTo(startCurveRegion.right, startCurveRegion.top)
       ..quadraticBezierTo(
-          startCurveRegion.topLeft.dx,
-          startCurveRegion.topLeft.dy,
-          startCurveRegion.bottomLeft.dx,
-          startCurveRegion.bottomLeft.dy)
+        startCurveRegion.topLeft.dx,
+        startCurveRegion.topLeft.dy,
+        startCurveRegion.bottomLeft.dx,
+        startCurveRegion.bottomLeft.dy,
+      )
       ..lineTo(centerStartCurveRegion.right, centerStartCurveRegion.top)
       ..quadraticBezierTo(
-          centerStartCurveRegion.bottomRight.dx,
-          centerStartCurveRegion.bottomRight.dy,
-          centerStartCurveRegion.bottomLeft.dx,
-          centerStartCurveRegion.bottomLeft.dy);
+        centerStartCurveRegion.bottomRight.dx,
+        centerStartCurveRegion.bottomRight.dy,
+        centerStartCurveRegion.bottomLeft.dx,
+        centerStartCurveRegion.bottomLeft.dy,
+      );
 
-    final Rect centerEndCurveRegion = Rect.fromLTWH(centerStartCurveRegion.left,
-        bounds.center.dy, _curveBraceCurveSize, _curveBraceCurveSize);
+    final Rect centerEndCurveRegion = Rect.fromLTWH(
+      centerStartCurveRegion.left,
+      bounds.center.dy,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
     final Rect endCurveRegion = Rect.fromLTWH(
-        startCurveRegion.left,
-        bottom - _curveBraceCurveSize,
-        _curveBraceCurveSize,
-        _curveBraceCurveSize);
+      startCurveRegion.left,
+      bottom - _curveBraceCurveSize,
+      _curveBraceCurveSize,
+      _curveBraceCurveSize,
+    );
 
     path
       ..quadraticBezierTo(
-          centerEndCurveRegion.topRight.dx,
-          centerEndCurveRegion.topRight.dy,
-          centerEndCurveRegion.bottomRight.dx,
-          centerEndCurveRegion.bottomRight.dy)
+        centerEndCurveRegion.topRight.dx,
+        centerEndCurveRegion.topRight.dy,
+        centerEndCurveRegion.bottomRight.dx,
+        centerEndCurveRegion.bottomRight.dy,
+      )
       ..lineTo(endCurveRegion.left, endCurveRegion.top)
       ..quadraticBezierTo(
-          endCurveRegion.bottomLeft.dx,
-          endCurveRegion.bottomLeft.dy,
-          endCurveRegion.bottomRight.dx,
-          endCurveRegion.bottomRight.dy);
+        endCurveRegion.bottomLeft.dx,
+        endCurveRegion.bottomLeft.dy,
+        endCurveRegion.bottomRight.dx,
+        endCurveRegion.bottomRight.dy,
+      );
     context.canvas.drawPath(path, paint);
     // TODO(VijayakumarM): Add label padding.
-    labelPainter.paint(context.canvas,
-        Offset(bounds.left, bounds.center.dy - labelPainter.size.height / 2));
+    labelPainter.paint(
+      context.canvas,
+      Offset(bounds.left, bounds.center.dy - labelPainter.size.height / 2),
+    );
   }
 }
 
@@ -5404,12 +5988,13 @@ class AxisLabel {
   ///
   /// ```dart
   /// Widget build(BuildContext context) {
-  ///    return Container(
-  ///        child: SfCartesianChart(
-  ///               primaryXAxis: CategoryAxis(
-  ///                      labelStyle: TextStyle(color: Colors.black),
-  ///                  )
-  ///         );
+  ///   return Container(
+  ///     child: SfCartesianChart(
+  ///       primaryXAxis: CategoryAxis(
+  ///         labelStyle: TextStyle(color: Colors.black),
+  ///       ),
+  ///     ),
+  ///   );
   /// }
   /// ```
   TextStyle labelStyle;
@@ -5437,6 +6022,31 @@ class AxisLabel {
 
   /// Specifies the label region.
   Rect? region;
+
+  /// Specifies the row index of the label when multiple rows are set.
+  ///
+  /// The `_rowIndex` determines the row position of the label.
+  /// For example:
+  /// - `_rowIndex = 0` for the first row.
+  /// - `_rowIndex = 1` for the second row.
+  /// - `_rowIndex = 2` for the third row, and so on.
+  ///
+  /// This is only applicable when multiple rows are enabled for the axis labels.
+  int _rowIndex = 0;
+
+  /// Specifies the size of the row for the label when multiple rows are set.
+  ///
+  /// The `_prevRowSize` is calculated based on the cumulative height of all
+  /// previous rows.
+  /// For example:
+  /// - For the first row (`_rowIndex = 0`), `_prevRowSize` is zero.
+  /// - For the second row (`_rowIndex = 1`), `_prevRowSize` is the height of
+  ///  the label size of the first row.
+  /// - For the third row (`_rowIndex = 2`), `_prevRowSize` is the sum of the
+  ///   heights of the first and second rows.
+  ///
+  /// This is only applicable when multiple rows are enabled for the axis labels.
+  Size _prevRowSize = Size.zero;
 }
 
 /// This class Renders the major tick lines for axis.
@@ -5449,11 +6059,7 @@ class AxisLabel {
 /// the appearance.
 class MajorTickLines {
   /// Creating an argument constructor of [MajorTickLines] class.
-  const MajorTickLines({
-    this.size = 5,
-    this.width = 1,
-    this.color,
-  });
+  const MajorTickLines({this.size = 5, this.width = 1, this.color});
 
   /// Size of the major tick lines.
   ///
@@ -5524,11 +6130,7 @@ class MajorTickLines {
 @immutable
 class MinorTickLines {
   /// Creating an argument constructor of MinorTickLines class.
-  const MinorTickLines({
-    this.size = 3,
-    this.width = 0.7,
-    this.color,
-  });
+  const MinorTickLines({this.size = 3, this.width = 0.7, this.color});
 
   /// Height of the minor tick lines.
   ///
@@ -5626,11 +6228,7 @@ class MinorTickLines {
 @immutable
 class MajorGridLines {
   /// Creating an argument constructor of MajorGridLines class.
-  const MajorGridLines({
-    this.width = 0.7,
-    this.color,
-    this.dashArray,
-  });
+  const MajorGridLines({this.width = 0.7, this.color, this.dashArray});
 
   /// Any number of values can be provided in the list. Odd value is considered
   /// as rendering size and even value is considered as a gap.
@@ -5720,11 +6318,7 @@ class MajorGridLines {
 /// to customize the appearance.
 class MinorGridLines {
   /// Creating an argument constructor of MinorGridLines class.
-  const MinorGridLines({
-    this.width = 0.5,
-    this.color,
-    this.dashArray,
-  });
+  const MinorGridLines({this.width = 0.5, this.color, this.dashArray});
 
   /// Any number of values can be provided in the list. Odd value is considered
   /// as rendering size and even value is considered as a gap.
@@ -5797,11 +6391,7 @@ class MinorGridLines {
 /// appearance of the axis line.
 class AxisLine {
   /// Creating an argument constructor of AxisLine class.
-  const AxisLine({
-    this.color,
-    this.dashArray,
-    this.width = 1,
-  });
+  const AxisLine({this.color, this.dashArray, this.width = 1});
 
   /// Width of the axis line.
   ///
@@ -6006,10 +6596,13 @@ abstract class ChartAxisController {
       return;
     }
 
+    final DoubleRange? visibleRange = axis.visibleRange;
     final num actualMin = _actualRange!.minimum;
     final num actualMax = _actualRange!.maximum;
-    final num visibleMin = min ?? actualMin;
-    final num visibleMax = max ?? actualMax;
+    final num currentVisibleMin = visibleRange?.minimum ?? actualMin;
+    final num currentVisibleMax = visibleRange?.maximum ?? actualMax;
+    final num visibleMin = min ?? currentVisibleMin;
+    final num visibleMax = max ?? currentVisibleMax;
     zoomFactor = (visibleMax - visibleMin) / _actualRange!.delta;
     zoomPosition = (visibleMin - actualMin) / _actualRange!.delta;
 
@@ -6017,9 +6610,6 @@ abstract class ChartAxisController {
       return;
     }
 
-    final DoubleRange? visibleRange = axis.visibleRange;
-    final num currentVisibleMin = visibleRange?.minimum ?? actualMin;
-    final num currentVisibleMax = visibleRange?.maximum ?? actualMax;
     _previousZoomFactor =
         (currentVisibleMax - currentVisibleMin) / _actualRange!.delta;
     _previousZoomPosition =
@@ -6236,7 +6826,8 @@ class DateTimeAxisController extends ChartAxisController {
       return _visibleMinimum;
     }
     return DateTime.fromMillisecondsSinceEpoch(
-        axis.visibleRange!.minimum.toInt());
+      axis.visibleRange!.minimum.toInt(),
+    );
   }
 
   DateTime? _visibleMax() {
@@ -6244,7 +6835,8 @@ class DateTimeAxisController extends ChartAxisController {
       return _visibleMaximum;
     }
     return DateTime.fromMillisecondsSinceEpoch(
-        axis.visibleRange!.maximum.toInt());
+      axis.visibleRange!.maximum.toInt(),
+    );
   }
 }
 
@@ -6271,7 +6863,9 @@ class DateTimeCategoryAxisController extends ChartAxisController {
         _updateMinMaxIfNeeded();
         _isVisibleMinChanged = true;
         _updateZoomFactorAndPosition(
-            _visibleMinimumIndex, _visibleMaximumIndex);
+          _visibleMinimumIndex,
+          _visibleMaximumIndex,
+        );
       }
     }
   }
@@ -6285,7 +6879,9 @@ class DateTimeCategoryAxisController extends ChartAxisController {
         _updateMinMaxIfNeeded();
         _isVisibleMaxChanged = true;
         _updateZoomFactorAndPosition(
-            _visibleMinimumIndex, _visibleMaximumIndex);
+          _visibleMinimumIndex,
+          _visibleMaximumIndex,
+        );
       }
     }
   }
@@ -6300,8 +6896,10 @@ class DateTimeCategoryAxisController extends ChartAxisController {
         _visibleMaximumIndex == null &&
         _dateAxis.labels.isNotEmpty) {
       _visibleMinimumIndex = _dateAxis.effectiveValue(_visibleMinimum);
-      _visibleMaximumIndex =
-          _dateAxis.effectiveValue(_visibleMaximum, needMin: false);
+      _visibleMaximumIndex = _dateAxis.effectiveValue(
+        _visibleMaximum,
+        needMin: false,
+      );
       if (axis.labelPlacement == LabelPlacement.betweenTicks) {
         if (_visibleMinimumIndex != null) {
           _visibleMinimumIndex = _visibleMinimumIndex! - 0.5;
@@ -6313,7 +6911,9 @@ class DateTimeCategoryAxisController extends ChartAxisController {
       _updateMinMaxIfNeeded();
       if (_visibleMaximumIndex != null && _visibleMinimumIndex != null) {
         _updateZoomFactorAndPosition(
-            _visibleMinimumIndex, _visibleMaximumIndex);
+          _visibleMinimumIndex,
+          _visibleMaximumIndex,
+        );
       }
     }
     _onUpdateInitialZoomFactorAndPosition?.call();
@@ -6330,8 +6930,10 @@ class DateTimeCategoryAxisController extends ChartAxisController {
 
     _visibleMaximumIndex = null;
     if (_visibleMaximum != null) {
-      _visibleMaximumIndex =
-          _dateAxis.effectiveValue(_visibleMaximum, needMin: false);
+      _visibleMaximumIndex = _dateAxis.effectiveValue(
+        _visibleMaximum,
+        needMin: false,
+      );
       if (axis.labelPlacement == LabelPlacement.betweenTicks) {
         _visibleMaximumIndex = _visibleMaximumIndex! + 0.5;
       }
@@ -6363,7 +6965,8 @@ class DateTimeCategoryAxisController extends ChartAxisController {
       return _visibleMinimum;
     }
     return DateTime.fromMillisecondsSinceEpoch(
-        axis.visibleRange!.minimum.toInt());
+      axis.visibleRange!.minimum.toInt(),
+    );
   }
 
   DateTime? _visibleMax() {
@@ -6371,7 +6974,8 @@ class DateTimeCategoryAxisController extends ChartAxisController {
       return _visibleMaximum;
     }
     return DateTime.fromMillisecondsSinceEpoch(
-        axis.visibleRange!.maximum.toInt());
+      axis.visibleRange!.maximum.toInt(),
+    );
   }
 }
 

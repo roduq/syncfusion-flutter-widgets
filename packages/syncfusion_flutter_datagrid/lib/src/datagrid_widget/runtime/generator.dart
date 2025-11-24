@@ -100,10 +100,13 @@ abstract class DataCellBase {
         return;
       }
 
-      final RowColumnIndex currentRowColumnIndex =
-          RowColumnIndex(rowIndex, columnIndex);
-      dataGridConfiguration.rowSelectionManager
-          .handleTap(currentRowColumnIndex);
+      final RowColumnIndex currentRowColumnIndex = RowColumnIndex(
+        rowIndex,
+        columnIndex,
+      );
+      dataGridConfiguration.rowSelectionManager.handleTap(
+        currentRowColumnIndex,
+      );
     }
   }
 }
@@ -216,10 +219,9 @@ abstract class DataRowBase {
 
   /// Returns the `VisibleLineInfo` for the given column index.
   VisibleLineInfo? getColumnVisibleLineInfo(int index) =>
-      dataGridStateDetails!()
-          .container
-          .scrollColumns
-          .getVisibleLineAtLineIndex(index);
+      dataGridStateDetails!().container.scrollColumns.getVisibleLineAtLineIndex(
+            index,
+          );
 
   /// Returns the `VisibleLineInfo` for the given row index.
   VisibleLineInfo? getRowVisibleLineInfo(int index) => dataGridStateDetails!()
@@ -421,7 +423,8 @@ class DataRow extends DataRowBase {
           } else {
             _updateColumn(dc, index);
             dc ??= visibleColumns.firstWhereOrNull(
-                (DataCellBase col) => col.columnIndex == index);
+              (DataCellBase col) => col.columnIndex == index,
+            );
 
             if (dc != null) {
               if (!dc.isVisible) {
@@ -441,15 +444,18 @@ class DataRow extends DataRowBase {
         if (dc == null) {
           DataCellBase? dataCell;
           dataCell = _reUseCell(startColumnIndex, endColumnIndex);
-          dataCell ??= visibleColumns.firstWhereOrNull((DataCellBase col) =>
-              col.columnIndex == -1 && col.cellType != CellType.indentCell);
+          dataCell ??= visibleColumns.firstWhereOrNull(
+            (DataCellBase col) =>
+                col.columnIndex == -1 && col.cellType != CellType.indentCell,
+          );
 
           _updateColumn(dataCell, index);
           dataCell = null;
         }
 
-        dc ??= visibleColumns
-            .firstWhereOrNull((DataCellBase col) => col.columnIndex == index);
+        dc ??= visibleColumns.firstWhereOrNull(
+          (DataCellBase col) => col.columnIndex == index,
+        );
 
         if (dc != null) {
           if (!dc.isVisible) {
@@ -500,7 +506,9 @@ class DataRow extends DataRowBase {
       ..rowIndex = rowIndex;
     dc.key = ObjectKey(dc);
     final int columnIndex = grid_helper.resolveToGridVisibleColumnIndex(
-        dataGridConfiguration, index);
+      dataGridConfiguration,
+      index,
+    );
     dc.gridColumn = dataGridConfiguration.columns[columnIndex];
     _checkForCurrentCell(dataGridConfiguration, dc);
     if (rowIndex == grid_helper.getHeaderIndex(dataGridConfiguration) &&
@@ -523,8 +531,12 @@ class DataRow extends DataRowBase {
     }
     if (canIncrementHeight) {
       final int rowSpan = grid_helper.getRowSpan(
-          dataGridConfiguration, dc.dataRow!.rowIndex - 1, index, false,
-          mappingName: dc.gridColumn!.columnName);
+        dataGridConfiguration,
+        dc.dataRow!.rowIndex - 1,
+        index,
+        false,
+        mappingName: dc.gridColumn!.columnName,
+      );
       dc.rowSpan = rowSpan;
     }
 
@@ -551,13 +563,15 @@ class DataRow extends DataRowBase {
   }
 
   DataCellBase? _reUseCell(int startColumnIndex, int endColumnIndex) =>
-      visibleColumns.firstWhereOrNull((DataCellBase cell) =>
-          cell.gridColumn != null &&
-          (cell.columnIndex < 0 ||
-              cell.columnIndex < startColumnIndex ||
-              cell.columnIndex > endColumnIndex) &&
-          !cell.isEnsured &&
-          !cell.isEditing);
+      visibleColumns.firstWhereOrNull(
+        (DataCellBase cell) =>
+            cell.gridColumn != null &&
+            (cell.columnIndex < 0 ||
+                cell.columnIndex < startColumnIndex ||
+                cell.columnIndex > endColumnIndex) &&
+            !cell.isEnsured &&
+            !cell.isEditing,
+      );
 
   void _updateColumn(DataCellBase? dc, int index) {
     final DataGridConfiguration dataGridConfiguration = dataGridStateDetails!();
@@ -573,14 +587,20 @@ class DataRow extends DataRowBase {
           ..key = dc.key
           ..isVisible = true;
         final int columnIndex = grid_helper.resolveToGridVisibleColumnIndex(
-            dataGridConfiguration, index);
+          dataGridConfiguration,
+          index,
+        );
         dc.gridColumn = dataGridConfiguration.columns[columnIndex];
         _checkForCurrentCell(dataGridConfiguration, dc);
         _updateRenderer(dataGridConfiguration, dc, dc.gridColumn);
         if (canIncrementHeight) {
           final int rowSpan = grid_helper.getRowSpan(
-              dataGridConfiguration, dc.dataRow!.rowIndex - 1, index, false,
-              mappingName: dc.gridColumn!.columnName);
+            dataGridConfiguration,
+            dc.dataRow!.rowIndex - 1,
+            index,
+            false,
+            mappingName: dc.gridColumn!.columnName,
+          );
           dc.rowSpan = rowSpan;
         } else {
           dc.rowSpan = 0;
@@ -605,8 +625,11 @@ class DataRow extends DataRowBase {
     }
   }
 
-  void _updateRenderer(DataGridConfiguration dataGridConfiguration,
-      DataCellBase dataCell, GridColumn? column) {
+  void _updateRenderer(
+    DataGridConfiguration dataGridConfiguration,
+    DataCellBase dataCell,
+    GridColumn? column,
+  ) {
     GridCellRendererBase? newRenderer;
     if (rowRegion == RowRegion.header && rowType == RowType.headerRow) {
       newRenderer = dataGridConfiguration.cellRenderers['ColumnHeader'];
@@ -629,7 +652,9 @@ class DataRow extends DataRowBase {
   }
 
   void _checkForCurrentCell(
-      DataGridConfiguration dataGridConfiguration, DataCellBase dc) {
+    DataGridConfiguration dataGridConfiguration,
+    DataCellBase dc,
+  ) {
     if (dataGridConfiguration.navigationMode == GridNavigationMode.cell) {
       final CurrentCellManager currentCellManager =
           dataGridConfiguration.currentCell;
@@ -662,8 +687,10 @@ class RowGenerator {
 
   /// Generates the rows for the [SfDataGrid] by using [DataGridSource].
   /// It's generating rows for the data grid initially.
-  void preGenerateRows(VisibleLinesCollection? visibleRows,
-      VisibleLinesCollection? visibleColumns) {
+  void preGenerateRows(
+    VisibleLinesCollection? visibleRows,
+    VisibleLinesCollection? visibleColumns,
+  ) {
     if (items.isNotEmpty || _dataGridConfiguration.container.rowCount <= 0) {
       return;
     }
@@ -692,18 +719,22 @@ class RowGenerator {
   }
 
   /// Ensures the data grid rows based on current visible rows.
-  void ensureRows(VisibleLinesCollection visibleRows,
-      VisibleLinesCollection visibleColumns) {
+  void ensureRows(
+    VisibleLinesCollection visibleRows,
+    VisibleLinesCollection visibleColumns,
+  ) {
     List<int>? actualStartAndEndIndex = <int>[];
     RowRegion? region = RowRegion.header;
 
     List<DataRowBase> reUseRows() => items
-        .where((DataRowBase row) =>
-            (row.rowIndex < 0 ||
-                row.rowIndex < actualStartAndEndIndex![0] ||
-                row.rowIndex > actualStartAndEndIndex[1]) &&
-            !row.isEnsured &&
-            !row.isEditing)
+        .where(
+          (DataRowBase row) =>
+              (row.rowIndex < 0 ||
+                  row.rowIndex < actualStartAndEndIndex![0] ||
+                  row.rowIndex > actualStartAndEndIndex[1]) &&
+              !row.isEnsured &&
+              !row.isEditing,
+        )
         .toList(growable: false);
 
     void reuseRow(int rowIndex, RowRegion rowRegion) {
@@ -742,13 +773,8 @@ class RowGenerator {
               dataGridConfiguration.rowsCacheExtent! > 0) {
             final int cacheLength =
                 visibleRows.length + dataGridConfiguration.rowsCacheExtent!;
-            final int footerRowsCount = dataGridConfiguration
-                    .footerFrozenRowsCount +
-                grid_helper.getTableSummaryCount(
-                    dataGridConfiguration, GridTableSummaryRowPosition.bottom);
 
-            if (items.length < cacheLength &&
-                index >= (items.length - footerRowsCount)) {
+            if (items.length <= cacheLength) {
               dr = _createDataRow(index, visibleColumns);
               dr.isEnsured = true;
               items.add(dr);
@@ -760,8 +786,9 @@ class RowGenerator {
           }
         }
 
-        dr ??=
-            items.firstWhereOrNull((DataRowBase row) => row.rowIndex == index);
+        dr ??= items.firstWhereOrNull(
+          (DataRowBase row) => row.rowIndex == index,
+        );
 
         if (dr != null) {
           if (!dr.isVisible) {
@@ -808,8 +835,10 @@ class RowGenerator {
   }
 
   DataRowBase _createDataRow(
-      int rowIndex, VisibleLinesCollection visibleColumns,
-      {RowRegion rowRegion = RowRegion.body}) {
+    int rowIndex,
+    VisibleLinesCollection visibleColumns, {
+    RowRegion rowRegion = RowRegion.body,
+  }) {
     final DataGridConfiguration dataGridConfiguration = dataGridStateDetails();
     DataRowBase dr;
     if (grid_helper.isFooterWidgetRow(rowIndex, dataGridConfiguration)) {
@@ -825,8 +854,10 @@ class RowGenerator {
       dynamic displayElement;
       if (dataGridConfiguration.source.groupedColumns.isNotEmpty &&
           rowIndex >= 0) {
-        final int index =
-            resolveStartRecordIndex(dataGridConfiguration, rowIndex);
+        final int index = resolveStartRecordIndex(
+          dataGridConfiguration,
+          rowIndex,
+        );
         displayElement =
             (index >= 0) ? getGroupElement(dataGridConfiguration, index) : null;
       } else {
@@ -844,14 +875,19 @@ class RowGenerator {
           ..dataGridRow = displayElement ??
               grid_helper.getDataGridRow(dataGridConfiguration, rowIndex)
           ..dataGridRowAdapter = grid_helper.getDataGridRowAdapter(
-              dataGridConfiguration, dr.dataGridRow!);
+            dataGridConfiguration,
+            dr.dataGridRow!,
+          );
 
         dr.key = dr.dataGridRowAdapter?.key;
-        assert(grid_helper.debugCheckTheLength(
+        assert(
+          grid_helper.debugCheckTheLength(
             dataGridConfiguration,
             dataGridConfiguration.columns.length,
             dr.dataGridRowAdapter!.cells.length,
-            'SfDataGrid.columns.length == DataGridRowAdapter.cells.length'));
+            'SfDataGrid.columns.length == DataGridRowAdapter.cells.length',
+          ),
+        );
 
         _checkForCurrentRow(dr);
         _checkForSelection(dr);
@@ -875,7 +911,9 @@ class RowGenerator {
   }
 
   DataRowBase _createHeaderRow(
-      int rowIndex, VisibleLinesCollection visibleColumns) {
+    int rowIndex,
+    VisibleLinesCollection visibleColumns,
+  ) {
     final DataGridConfiguration dataGridConfiguration = _dataGridConfiguration;
     DataRowBase dr;
     if (rowIndex == grid_helper.getHeaderIndex(dataGridConfiguration)) {
@@ -896,11 +934,15 @@ class RowGenerator {
       dr.rowType = RowType.stackedHeaderRow;
       dr.dataGridStateDetails = dataGridStateDetails;
       _createStackedHeaderCell(
-          dataGridConfiguration.stackedHeaderRows[rowIndex], rowIndex);
+        dataGridConfiguration.stackedHeaderRows[rowIndex],
+        rowIndex,
+      );
       dr._initializeDataRow(visibleColumns);
       return dr;
     } else if (grid_helper.isTopTableSummaryRow(
-        dataGridConfiguration, rowIndex)) {
+      dataGridConfiguration,
+      rowIndex,
+    )) {
       dr = _createTableSummaryRow(rowIndex, GridTableSummaryRowPosition.top);
       dr
         ..key = ObjectKey(dr)
@@ -909,23 +951,31 @@ class RowGenerator {
         .._initializeDataRow(visibleColumns);
       return dr;
     } else {
-      return _createDataRow(rowIndex, visibleColumns,
-          rowRegion: RowRegion.header);
+      return _createDataRow(
+        rowIndex,
+        visibleColumns,
+        rowRegion: RowRegion.header,
+      );
     }
   }
 
   void _createStackedHeaderCell(StackedHeaderRow header, int rowIndex) {
     final DataGridConfiguration dataGridConfiguration = _dataGridConfiguration;
     for (final StackedHeaderCell column in header.cells) {
-      final List<int> childSequence =
-          grid_helper.getChildSequence(dataGridConfiguration, column, rowIndex);
+      final List<int> childSequence = grid_helper.getChildSequence(
+        dataGridConfiguration,
+        column,
+        rowIndex,
+      );
       childSequence.sort();
       setChildColumnIndexes(column, childSequence);
     }
   }
 
   DataRowBase _createFooterRow(
-      int rowIndex, VisibleLinesCollection visibleColumns) {
+    int rowIndex,
+    VisibleLinesCollection visibleColumns,
+  ) {
     DataRowBase dr;
     final DataGridConfiguration dataGridConfiguration = dataGridStateDetails();
     if (grid_helper.isBottomTableSummaryRow(dataGridConfiguration, rowIndex)) {
@@ -936,14 +986,19 @@ class RowGenerator {
         ..rowRegion = RowRegion.footer
         .._initializeDataRow(visibleColumns);
     } else {
-      dr =
-          _createDataRow(rowIndex, visibleColumns, rowRegion: RowRegion.footer);
+      dr = _createDataRow(
+        rowIndex,
+        visibleColumns,
+        rowRegion: RowRegion.footer,
+      );
     }
     return dr;
   }
 
   Widget? _buildFooterWidget(
-      DataGridConfiguration dataGridConfiguration, int rowIndex) {
+    DataGridConfiguration dataGridConfiguration,
+    int rowIndex,
+  ) {
     if (dataGridConfiguration.footer == null) {
       return null;
     }
@@ -954,17 +1009,21 @@ class RowGenerator {
       final GridLinesVisibility gridLinesVisibility =
           dataGridConfiguration.gridLinesVisibility;
 
-      final bool canDrawHorizontalBorder = (gridLinesVisibility ==
-                  GridLinesVisibility.horizontal ||
-              gridLinesVisibility == GridLinesVisibility.both) &&
-          grid_helper.getTableSummaryCount(
-                  dataGridConfiguration, GridTableSummaryRowPosition.bottom) <=
-              0;
-      final bool canDrawBottomBorder = gridLinesVisibility ==
-              GridLinesVisibility.bottom &&
-          grid_helper.getTableSummaryCount(
-                  dataGridConfiguration, GridTableSummaryRowPosition.bottom) <=
-              0;
+      final bool canDrawHorizontalBorder =
+          (gridLinesVisibility == GridLinesVisibility.horizontal ||
+                  gridLinesVisibility == GridLinesVisibility.both) &&
+              grid_helper.getTableSummaryCount(
+                    dataGridConfiguration,
+                    GridTableSummaryRowPosition.bottom,
+                  ) <=
+                  0;
+      final bool canDrawBottomBorder =
+          gridLinesVisibility == GridLinesVisibility.bottom &&
+              grid_helper.getTableSummaryCount(
+                    dataGridConfiguration,
+                    GridTableSummaryRowPosition.bottom,
+                  ) <=
+                  0;
       final bool canDrawVerticalBorder =
           gridLinesVisibility == GridLinesVisibility.vertical ||
               gridLinesVisibility == GridLinesVisibility.both;
@@ -980,26 +1039,30 @@ class RowGenerator {
           top: canDrawTopFrozenBorder && themeData.frozenPaneElevation! <= 0.0
               ? BorderSide(
                   color: themeData.frozenPaneLineColor!,
-                  width: themeData.frozenPaneLineWidth!)
+                  width: themeData.frozenPaneLineWidth!,
+                )
               : BorderSide.none,
           bottom: canDrawHorizontalBorder || canDrawBottomBorder
               ? BorderSide(
                   color: themeData.gridLineColor!,
-                  width: themeData.gridLineStrokeWidth!)
+                  width: themeData.gridLineStrokeWidth!,
+                )
               : BorderSide.none,
           end: canDrawVerticalBorder
               ? BorderSide(
                   color: themeData.gridLineColor!,
-                  width: themeData.gridLineStrokeWidth!)
+                  width: themeData.gridLineStrokeWidth!,
+                )
               : BorderSide.none,
         ),
       );
     }
 
     return Container(
-        decoration: drawBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: dataGridConfiguration.footer);
+      decoration: drawBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: dataGridConfiguration.footer,
+    );
   }
 
   DataRowBase? _indexer(int index) {
@@ -1014,28 +1077,49 @@ class RowGenerator {
 
   void _updateRow(List<DataRowBase> rows, int index, RowRegion region) {
     final DataGridConfiguration dataGridConfiguration = _dataGridConfiguration;
-    final VisibleLinesCollection visibleColumns =
-        grid_helper.getVisibleLines(dataGridConfiguration);
+    final VisibleLinesCollection visibleColumns = grid_helper.getVisibleLines(
+      dataGridConfiguration,
+    );
     switch (region) {
       case RowRegion.header:
         _updateHeaderRow(
-            rows, index, region, visibleColumns, dataGridConfiguration);
+          rows,
+          index,
+          region,
+          visibleColumns,
+          dataGridConfiguration,
+        );
         break;
       case RowRegion.body:
         _updateDataRow(
-            rows, index, region, visibleColumns, dataGridConfiguration);
+          rows,
+          index,
+          region,
+          visibleColumns,
+          dataGridConfiguration,
+        );
         break;
       case RowRegion.footer:
         _updateFooterRow(
-            rows, index, region, visibleColumns, dataGridConfiguration);
+          rows,
+          index,
+          region,
+          visibleColumns,
+          dataGridConfiguration,
+        );
         break;
     }
   }
 
   DataRowBase _createTableSummaryRow(
-      int rowIndex, GridTableSummaryRowPosition position) {
+    int rowIndex,
+    GridTableSummaryRowPosition position,
+  ) {
     final GridTableSummaryRow? tableSummaryRow = grid_helper.getTableSummaryRow(
-        _dataGridConfiguration, rowIndex, position);
+      _dataGridConfiguration,
+      rowIndex,
+      position,
+    );
     final _SpannedDataRow spannedDataRow = _SpannedDataRow()
       ..rowIndex = rowIndex
       ..tableSummaryRow = tableSummaryRow;
@@ -1049,11 +1133,12 @@ class RowGenerator {
   }
 
   void _updateHeaderRow(
-      List<DataRowBase> rows,
-      int index,
-      RowRegion region,
-      VisibleLinesCollection visibleColumns,
-      DataGridConfiguration dataGridConfiguration) {
+    List<DataRowBase> rows,
+    int index,
+    RowRegion region,
+    VisibleLinesCollection visibleColumns,
+    DataGridConfiguration dataGridConfiguration,
+  ) {
     DataRowBase? dr;
     void createHeaderRow() {
       dr = _createHeaderRow(index, visibleColumns);
@@ -1063,7 +1148,8 @@ class RowGenerator {
 
     if (index == grid_helper.getHeaderIndex(dataGridConfiguration)) {
       dr = rows.firstWhereOrNull(
-          (DataRowBase row) => row.rowType == RowType.headerRow);
+        (DataRowBase row) => row.rowType == RowType.headerRow,
+      );
       if (dr != null) {
         dr!
           ..key = dr!.key
@@ -1077,7 +1163,8 @@ class RowGenerator {
       }
     } else if (index < dataGridConfiguration.stackedHeaderRows.length) {
       dr = rows.firstWhereOrNull(
-          (DataRowBase r) => r.rowType == RowType.stackedHeaderRow);
+        (DataRowBase r) => r.rowType == RowType.stackedHeaderRow,
+      );
       if (dr != null) {
         dr!
           ..key = dr!.key
@@ -1086,17 +1173,22 @@ class RowGenerator {
           ..rowType = RowType.stackedHeaderRow
           ..rowIndexChanged();
         _createStackedHeaderCell(
-            dataGridConfiguration.stackedHeaderRows[index], index);
+          dataGridConfiguration.stackedHeaderRows[index],
+          index,
+        );
         dr!._initializeDataRow(
-            dataGridConfiguration.container.scrollRows.getVisibleLines());
+          dataGridConfiguration.container.scrollRows.getVisibleLines(),
+        );
       } else {
         createHeaderRow();
       }
     } else if (grid_helper.isTopTableSummaryRow(dataGridConfiguration, index)) {
-      dr = rows.firstWhereOrNull((DataRowBase r) =>
-          r.rowRegion == region &&
-          (r.rowType == RowType.tableSummaryRow ||
-              r.rowType == RowType.tableSummaryCoveredRow));
+      dr = rows.firstWhereOrNull(
+        (DataRowBase r) =>
+            r.rowRegion == region &&
+            (r.rowType == RowType.tableSummaryRow ||
+                r.rowType == RowType.tableSummaryCoveredRow),
+      );
       if (dr != null) {
         dr!
           ..key = dr!.key
@@ -1110,13 +1202,15 @@ class RowGenerator {
   }
 
   void _updateDataRow(
-      List<DataRowBase> rows,
-      int index,
-      RowRegion region,
-      VisibleLinesCollection visibleColumns,
-      DataGridConfiguration dataGridConfiguration) {
+    List<DataRowBase> rows,
+    int index,
+    RowRegion region,
+    VisibleLinesCollection visibleColumns,
+    DataGridConfiguration dataGridConfiguration,
+  ) {
     DataRowBase? row = rows.firstWhereOrNull(
-        (DataRowBase row) => row is DataRow && row.rowType == RowType.dataRow);
+      (DataRowBase row) => row is DataRow && row.rowType == RowType.dataRow,
+    );
     void createDataRow() {
       row = _createDataRow(index, visibleColumns);
       items.add(row!);
@@ -1124,8 +1218,9 @@ class RowGenerator {
     }
 
     if (grid_helper.isFooterWidgetRow(index, dataGridConfiguration)) {
-      row = rows
-          .firstWhereOrNull((DataRowBase r) => r.rowType == RowType.footerRow);
+      row = rows.firstWhereOrNull(
+        (DataRowBase r) => r.rowType == RowType.footerRow,
+      );
       if (row != null) {
         row!
           ..key = row!.key
@@ -1143,8 +1238,10 @@ class RowGenerator {
         dynamic displayElement;
         if (dataGridConfiguration.source.groupedColumns.isNotEmpty &&
             index >= 0) {
-          final int rowIndex =
-              resolveStartRecordIndex(dataGridConfiguration, index);
+          final int rowIndex = resolveStartRecordIndex(
+            dataGridConfiguration,
+            index,
+          );
           displayElement = (index >= 0)
               ? getGroupElement(dataGridConfiguration, rowIndex)
               : null;
@@ -1152,10 +1249,14 @@ class RowGenerator {
           displayElement = null;
         }
         if (displayElement == null || displayElement is DataGridRow) {
-          if (rows.any((DataRowBase row) =>
-              row is DataRow && row.rowType == RowType.dataRow)) {
-            final DataRowBase? row = rows.firstWhereOrNull((DataRowBase row) =>
-                row is DataRow && row.rowType == RowType.dataRow);
+          if (rows.any(
+            (DataRowBase row) =>
+                row is DataRow && row.rowType == RowType.dataRow,
+          )) {
+            final DataRowBase? row = rows.firstWhereOrNull(
+              (DataRowBase row) =>
+                  row is DataRow && row.rowType == RowType.dataRow,
+            );
 
             row!
               ..key = row.key
@@ -1165,12 +1266,17 @@ class RowGenerator {
               ..dataGridRow = displayElement ??
                   grid_helper.getDataGridRow(dataGridConfiguration, index)
               ..dataGridRowAdapter = grid_helper.getDataGridRowAdapter(
-                  dataGridConfiguration, row.dataGridRow!);
-            assert(grid_helper.debugCheckTheLength(
+                dataGridConfiguration,
+                row.dataGridRow!,
+              );
+            assert(
+              grid_helper.debugCheckTheLength(
                 dataGridConfiguration,
                 dataGridConfiguration.columns.length,
                 row.dataGridRowAdapter!.cells.length,
-                'SfDataGrid.columns.length == DataGridRowAdapter.cells.length'));
+                'SfDataGrid.columns.length == DataGridRowAdapter.cells.length',
+              ),
+            );
             _checkForCurrentRow(row);
             _checkForSelection(row);
             row.rowIndexChanged();
@@ -1178,13 +1284,15 @@ class RowGenerator {
             createDataRow();
           }
         } else {
-          if (rows.any((DataRowBase row) =>
-              row is _SpannedDataRow &&
-              row.rowType == RowType.captionSummaryCoveredRow)) {
+          if (rows.any(
+            (DataRowBase row) =>
+                row is _SpannedDataRow &&
+                row.rowType == RowType.captionSummaryCoveredRow,
+          )) {
             final _SpannedDataRow spanDataRow = rows.firstWhereOrNull(
-                    (DataRowBase row) =>
-                        row.rowType == RowType.captionSummaryCoveredRow)!
-                as _SpannedDataRow;
+              (DataRowBase row) =>
+                  row.rowType == RowType.captionSummaryCoveredRow,
+            )! as _SpannedDataRow;
             final dynamic rowData = spanDataRow.rowData;
             spanDataRow
               ..key = ObjectKey(spanDataRow)
@@ -1196,11 +1304,12 @@ class RowGenerator {
               ..dataGridStateDetails = dataGridStateDetails
               ..rowIndexChanged();
             final int columnSpan = grid_helper.getSummaryColumnSpan(
-                dataGridConfiguration,
-                0,
-                spanDataRow.rowType,
-                null,
-                spanDataRow.rowLevel);
+              dataGridConfiguration,
+              0,
+              spanDataRow.rowType,
+              null,
+              spanDataRow.rowLevel,
+            );
             _updataSpannedRow(spanDataRow, displayElement, columnSpan);
             if (rowData.level > displayElement.level) {
               for (int i = displayElement.level; i < rowData.level; i++) {
@@ -1231,17 +1340,20 @@ class RowGenerator {
   }
 
   void _updateFooterRow(
-      List<DataRowBase> rows,
-      int index,
-      RowRegion region,
-      VisibleLinesCollection visibleColumns,
-      DataGridConfiguration dataGridConfiguration) {
+    List<DataRowBase> rows,
+    int index,
+    RowRegion region,
+    VisibleLinesCollection visibleColumns,
+    DataGridConfiguration dataGridConfiguration,
+  ) {
     DataRowBase? dr;
     if (grid_helper.isBottomTableSummaryRow(dataGridConfiguration, index)) {
-      dr = rows.firstWhereOrNull((DataRowBase r) =>
-          r.rowRegion == region &&
-          (r.rowType == RowType.tableSummaryRow ||
-              r.rowType == RowType.tableSummaryCoveredRow));
+      dr = rows.firstWhereOrNull(
+        (DataRowBase r) =>
+            r.rowRegion == region &&
+            (r.rowType == RowType.tableSummaryRow ||
+                r.rowType == RowType.tableSummaryCoveredRow),
+      );
       if (dr != null) {
         dr
           ..key = dr.key
@@ -1255,7 +1367,12 @@ class RowGenerator {
       }
     } else {
       _updateDataRow(
-          rows, index, region, visibleColumns, dataGridConfiguration);
+        rows,
+        index,
+        region,
+        visibleColumns,
+        dataGridConfiguration,
+      );
     }
   }
 
@@ -1266,7 +1383,9 @@ class RowGenerator {
     if (dataGridConfiguration.onQueryRowHeight != null) {
       final RowHeightDetails details = RowHeightDetails(rowIndex, height);
       setColumnSizerInRowHeightDetailsArgs(
-          details, dataGridConfiguration.columnSizer);
+        details,
+        dataGridConfiguration.columnSizer,
+      );
       rowHeight = dataGridConfiguration.onQueryRowHeight!(details);
     }
 
@@ -1278,16 +1397,29 @@ class RowGenerator {
     if (dataGridConfiguration.selectionMode != SelectionMode.none) {
       final DataGridRow record;
       if (dataGridConfiguration.source.groupedColumns.isNotEmpty) {
-        final int rowIndex =
-            resolveStartRecordIndex(dataGridConfiguration, row.rowIndex);
-        record = getGroupElement(dataGridConfiguration, rowIndex);
+        final int rowIndex = resolveStartRecordIndex(
+          dataGridConfiguration,
+          row.rowIndex,
+        );
+        final dynamic element = getGroupElement(
+          dataGridConfiguration,
+          rowIndex,
+        );
+        if (element is! DataGridRow) {
+          return;
+        }
+        record = element;
       } else {
         final int recordIndex = grid_helper.resolveToRecordIndex(
-            dataGridConfiguration, row.rowIndex);
+          dataGridConfiguration,
+          row.rowIndex,
+        );
         record = effectiveRows(dataGridConfiguration.source)[recordIndex];
       }
-      row._isSelectedRow =
-          selection_manager.isSelectedRow(dataGridConfiguration, record);
+      row._isSelectedRow = selection_manager.isSelectedRow(
+        dataGridConfiguration,
+        record,
+      );
     }
   }
 
@@ -1303,8 +1435,9 @@ class RowGenerator {
         }
 
         final DataCellBase? dc = dr.visibleColumns.firstWhereOrNull(
-            (DataCellBase dataCell) =>
-                dataCell.columnIndex == currentCellManager.columnIndex);
+          (DataCellBase dataCell) =>
+              dataCell.columnIndex == currentCellManager.columnIndex,
+        );
         return dc;
       }
 
@@ -1347,7 +1480,11 @@ class _SpannedDataRow extends DataRow {
           }
           if (!_isEnsuredSpannedCell(i)) {
             final int columnSpan = grid_helper.getSummaryColumnSpan(
-                dataGridConfiguration, i, rowType, tableSummaryRow);
+              dataGridConfiguration,
+              i,
+              rowType,
+              tableSummaryRow,
+            );
             dc = _createSpannedColumn(i, columnSpan, null);
             visibleColumns.add(dc);
           }
@@ -1362,11 +1499,16 @@ class _SpannedDataRow extends DataRow {
           }
         }
         final int columnSpan = grid_helper.getSummaryColumnSpan(
-            dataGridConfiguration, 0, rowType, tableSummaryRow);
+          dataGridConfiguration,
+          0,
+          rowType,
+          tableSummaryRow,
+        );
         dc = _createSpannedColumn(
-            dataGridConfiguration.source.groupedColumns.length,
-            columnSpan,
-            null);
+          dataGridConfiguration.source.groupedColumns.length,
+          columnSpan,
+          null,
+        );
         visibleColumns.add(dc);
       }
     } else if (rowType == RowType.stackedHeaderRow) {
@@ -1387,7 +1529,10 @@ class _SpannedDataRow extends DataRow {
                 grid_helper.getConsecutiveRanges(getChildColumnIndexes(column));
             for (final List<int> columns in columnsSequence) {
               dc = _createSpannedColumn(
-                  columns.reduce(min), columns.length - 1, column);
+                columns.reduce(min),
+                columns.length - 1,
+                column,
+              );
               visibleColumns.add(dc);
             }
           }
@@ -1395,7 +1540,12 @@ class _SpannedDataRow extends DataRow {
       }
     } else if (rowType == RowType.captionSummaryCoveredRow) {
       final int columnSpan = grid_helper.getSummaryColumnSpan(
-          dataGridConfiguration, 0, rowType, null, rowLevel);
+        dataGridConfiguration,
+        0,
+        rowType,
+        null,
+        rowLevel,
+      );
       for (int i = 0; i < rowLevel; i++) {
         final DataCellBase dr = _createIndentColumns(i);
         visibleColumns.add(dr);
@@ -1405,24 +1555,40 @@ class _SpannedDataRow extends DataRow {
     }
   }
 
-  int _getRowSpan(int columnIndex, StackedHeaderCell? stackedHeaderCell,
-      String mappingName) {
+  int _getRowSpan(
+    int columnIndex,
+    StackedHeaderCell? stackedHeaderCell,
+    String mappingName,
+  ) {
     int rowSpan = 0;
     final DataGridConfiguration dataGridConfiguration = dataGridStateDetails!();
     if (rowType == RowType.stackedHeaderRow) {
       rowSpan = grid_helper.getRowSpan(
-          dataGridConfiguration, rowIndex, columnIndex, true,
-          stackedHeaderCell: stackedHeaderCell);
+        dataGridConfiguration,
+        rowIndex,
+        columnIndex,
+        true,
+        stackedHeaderCell: stackedHeaderCell,
+      );
     } else if (rowType == RowType.headerRow) {
       rowSpan = grid_helper.getRowSpan(
-          dataGridConfiguration, rowIndex - 1, columnIndex, false,
-          mappingName: mappingName);
+        dataGridConfiguration,
+        rowIndex - 1,
+        columnIndex,
+        false,
+        mappingName: mappingName,
+      );
     }
     return rowSpan;
   }
 
-  _SpannedDataColumn _createSpannedCell(_SpannedDataColumn dc, int columnIndex,
-      int columnSpan, int rowSpan, GridColumn? gridColumn) {
+  _SpannedDataColumn _createSpannedCell(
+    _SpannedDataColumn dc,
+    int columnIndex,
+    int columnSpan,
+    int rowSpan,
+    GridColumn? gridColumn,
+  ) {
     dc
       ..dataRow = this
       ..columnIndex = columnIndex
@@ -1437,18 +1603,25 @@ class _SpannedDataRow extends DataRow {
   }
 
   _SpannedDataColumn _createSpannedColumn(
-      int index, int columnSpan, StackedHeaderCell? stackedHeaderCell) {
+    int index,
+    int columnSpan,
+    StackedHeaderCell? stackedHeaderCell,
+  ) {
     _SpannedDataColumn dc = _SpannedDataColumn();
     final DataGridConfiguration dataGridConfiguration = dataGridStateDetails!();
 
     if (index >= grid_helper.resolveToStartColumnIndex(dataGridConfiguration)) {
-      int startColumnIndex =
-          grid_helper.resolveToScrollColumnIndex(dataGridConfiguration, index);
+      int startColumnIndex = grid_helper.resolveToScrollColumnIndex(
+        dataGridConfiguration,
+        index,
+      );
       if (dataGridConfiguration.source.groupedColumns.isNotEmpty &&
           (rowType == RowType.tableSummaryRow ||
               rowType == RowType.tableSummaryCoveredRow)) {
-        startColumnIndex =
-            resolveToGridVisibleColumnIndex(dataGridConfiguration, index);
+        startColumnIndex = resolveToGridVisibleColumnIndex(
+          dataGridConfiguration,
+          index,
+        );
       }
 
       final int indentColumnCount =
@@ -1459,10 +1632,18 @@ class _SpannedDataRow extends DataRow {
         }
         final GridColumn gridColumn =
             dataGridConfiguration.columns[startColumnIndex];
-        final int rowSpan =
-            _getRowSpan(index, stackedHeaderCell, gridColumn.columnName);
+        final int rowSpan = _getRowSpan(
+          index,
+          stackedHeaderCell,
+          gridColumn.columnName,
+        );
         dc = _createSpannedCell(
-            dc, index + indentColumnCount, columnSpan, rowSpan, gridColumn);
+          dc,
+          index + indentColumnCount,
+          columnSpan,
+          rowSpan,
+          gridColumn,
+        );
         dc
           ..renderer = dataGridConfiguration.cellRenderers['StackedHeader']
           ..stackedHeaderCell = stackedHeaderCell
@@ -1471,8 +1652,11 @@ class _SpannedDataRow extends DataRow {
           rowType == RowType.tableSummaryCoveredRow) {
         final GridColumn gridColumn =
             dataGridConfiguration.columns[startColumnIndex];
-        final int rowSpan =
-            _getRowSpan(index, stackedHeaderCell, gridColumn.columnName);
+        final int rowSpan = _getRowSpan(
+          index,
+          stackedHeaderCell,
+          gridColumn.columnName,
+        );
         dc = _createSpannedCell(dc, index, columnSpan, rowSpan, gridColumn);
         dc
           ..renderer = dataGridConfiguration.cellRenderers['TableSummary']
@@ -1482,11 +1666,14 @@ class _SpannedDataRow extends DataRow {
         if (tableSummaryRow != null && tableSummaryRow!.columns.isNotEmpty) {
           if (rowType == RowType.tableSummaryRow) {
             final int titleColumnSpan = grid_helper.getSummaryTitleColumnSpan(
-                dataGridConfiguration, tableSummaryRow!);
+              dataGridConfiguration,
+              tableSummaryRow!,
+            );
             if (dc.columnIndex >= titleColumnSpan) {
               dc.summaryColumn = tableSummaryRow!.columns.firstWhereOrNull(
-                  (GridSummaryColumn element) =>
-                      element.columnName == gridColumn.columnName);
+                (GridSummaryColumn element) =>
+                    element.columnName == gridColumn.columnName,
+              );
             }
           }
         }
@@ -1505,25 +1692,35 @@ class _SpannedDataRow extends DataRow {
     return dc;
   }
 
-  void _ensureSpannedColumn(
-      {required int columnIndex,
-      required int columnSpan,
-      StackedHeaderCell? stackedHeaderCell}) {
+  void _ensureSpannedColumn({
+    required int columnIndex,
+    required int columnSpan,
+    StackedHeaderCell? stackedHeaderCell,
+  }) {
     DataCellBase? dc = _indexer(columnIndex);
 
     if (dc == null) {
-      DataCellBase? dataCell =
-          _reUseCell(columnIndex, columnIndex + columnSpan);
-      dataCell ??= visibleColumns.firstWhereOrNull((DataCellBase col) =>
-          col.columnIndex == -1 && col.cellType != CellType.indentCell);
+      DataCellBase? dataCell = _reUseCell(
+        columnIndex,
+        columnIndex + columnSpan,
+      );
+      dataCell ??= visibleColumns.firstWhereOrNull(
+        (DataCellBase col) =>
+            col.columnIndex == -1 && col.cellType != CellType.indentCell,
+      );
 
       _updateSpannedColumn(
-          dataCell, columnIndex, columnSpan, stackedHeaderCell);
+        dataCell,
+        columnIndex,
+        columnSpan,
+        stackedHeaderCell,
+      );
       dataCell = null;
     }
 
-    dc ??= visibleColumns
-        .firstWhereOrNull((DataCellBase col) => col.columnIndex == columnIndex);
+    dc ??= visibleColumns.firstWhereOrNull(
+      (DataCellBase col) => col.columnIndex == columnIndex,
+    );
 
     if (dc != null) {
       if (!dc.isVisible) {
@@ -1550,8 +1747,10 @@ class _SpannedDataRow extends DataRow {
       final StackedHeaderRow stackedHeaderRow =
           dataGridConfiguration.stackedHeaderRows[rowIndex];
       final List<StackedHeaderCell> stackedColumns = stackedHeaderRow.cells;
-      dataGridConfiguration.rowGenerator
-          ._createStackedHeaderCell(stackedHeaderRow, rowIndex);
+      dataGridConfiguration.rowGenerator._createStackedHeaderCell(
+        stackedHeaderRow,
+        rowIndex,
+      );
       if (dataGridConfiguration.source.groupedColumns.isNotEmpty) {
         ensureIndentCell(visibleColumnLines);
       }
@@ -1562,9 +1761,10 @@ class _SpannedDataRow extends DataRow {
           final int columnIndex = columns.reduce(min);
           final int columnSpan = columns.length - 1;
           _ensureSpannedColumn(
-              columnSpan: columnSpan,
-              columnIndex: columnIndex,
-              stackedHeaderCell: column);
+            columnSpan: columnSpan,
+            columnIndex: columnIndex,
+            stackedHeaderCell: column,
+          );
         }
       }
     } else {
@@ -1586,11 +1786,19 @@ class _SpannedDataRow extends DataRow {
                 index >= dataGridConfiguration.source.groupedColumns.length) {
               ensureIndentCell(visibleColumnLines);
               final int columnSpan = grid_helper.getSummaryColumnSpan(
-                  dataGridConfiguration, index, rowType, tableSummaryRow);
+                dataGridConfiguration,
+                index,
+                rowType,
+                tableSummaryRow,
+              );
               _ensureSpannedColumn(columnIndex: index, columnSpan: columnSpan);
             } else {
               final int columnSpan = grid_helper.getSummaryColumnSpan(
-                  dataGridConfiguration, index, rowType, tableSummaryRow);
+                dataGridConfiguration,
+                index,
+                rowType,
+                tableSummaryRow,
+              );
               _ensureSpannedColumn(columnIndex: index, columnSpan: columnSpan);
             }
           }
@@ -1616,7 +1824,8 @@ class _SpannedDataRow extends DataRow {
       for (int i = 0; i < length; i++) {
         if (i < length) {
           final DataCellBase? ic = visibleColumns.firstWhereOrNull(
-              (DataCellBase column) => column.columnIndex == i);
+            (DataCellBase column) => column.columnIndex == i,
+          );
           if (ic != null) {
             if (!ic.isVisible) {
               ic.isVisible = true;
@@ -1630,31 +1839,45 @@ class _SpannedDataRow extends DataRow {
         }
         continue;
       }
-      visibleColumns
-          .removeWhere((DataCellBase column) => column.columnIndex < 0);
-      visibleColumns.sort((DataCellBase a, DataCellBase b) =>
-          a.columnIndex.compareTo(b.columnIndex));
+      visibleColumns.removeWhere(
+        (DataCellBase column) => column.columnIndex < 0,
+      );
+      visibleColumns.sort(
+        (DataCellBase a, DataCellBase b) =>
+            a.columnIndex.compareTo(b.columnIndex),
+      );
     }
   }
 
-  void _updateSpannedColumn(DataCellBase? dc, int index, int columnSpan,
-      StackedHeaderCell? stackedHeaderCell) {
+  void _updateSpannedColumn(
+    DataCellBase? dc,
+    int index,
+    int columnSpan,
+    StackedHeaderCell? stackedHeaderCell,
+  ) {
     final DataGridConfiguration dataGridConfiguration = dataGridStateDetails!();
     if (dc != null) {
       if (index < 0 || index >= dataGridConfiguration.container.columnCount) {
         dc.isVisible = false;
       } else {
         int columnIndex = grid_helper.resolveToGridVisibleColumnIndex(
-            dataGridConfiguration, index);
+          dataGridConfiguration,
+          index,
+        );
         if (dataGridConfiguration.source.groupedColumns.isNotEmpty &&
             (rowType == RowType.tableSummaryRow)) {
-          columnIndex =
-              resolveToGridVisibleColumnIndex(dataGridConfiguration, index);
+          columnIndex = resolveToGridVisibleColumnIndex(
+            dataGridConfiguration,
+            index,
+          );
         }
         final GridColumn gridColumn =
             dataGridConfiguration.columns[columnIndex];
-        final int rowSpan =
-            _getRowSpan(index, stackedHeaderCell, gridColumn.columnName);
+        final int rowSpan = _getRowSpan(
+          index,
+          stackedHeaderCell,
+          gridColumn.columnName,
+        );
 
         dc
           ..columnIndex = index
@@ -1692,10 +1915,12 @@ class _SpannedDataRow extends DataRow {
   }
 
   bool _isEnsuredSpannedCell(int index) {
-    return visibleColumns.any((DataCellBase cell) =>
-        cell.isEnsured &&
-        (index >= cell.columnIndex &&
-            index <= cell.columnIndex + cell.columnSpan));
+    return visibleColumns.any(
+      (DataCellBase cell) =>
+          cell.isEnsured &&
+          (index >= cell.columnIndex &&
+              index <= cell.columnIndex + cell.columnSpan),
+    );
   }
 }
 
