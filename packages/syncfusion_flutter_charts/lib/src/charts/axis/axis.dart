@@ -3012,7 +3012,12 @@ abstract class RenderChartAxis extends RenderBox with ChartAreaUpdateMixin {
   }
 
   AxisLabel _applyWrapRotate90IntersectAction(
-      AxisLabel current, AxisLabel source, double extent, _AlignLabel align) {
+    AxisLabel current,
+    AxisLabel source,
+    double extent,
+    _AlignLabel align, {
+    int i = 0,
+  }) {
     final List<String> words = current.renderText.split(RegExp(r'\s+'));
     final int wrapLength = words.length;
     final TextStyle textStyle = current.labelStyle;

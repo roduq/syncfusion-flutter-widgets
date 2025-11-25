@@ -2670,11 +2670,6 @@ BorderDirectional _getCellBorder(
   DataGridConfiguration dataGridConfiguration,
   DataCellBase dataCell,
 ) {
-  final Color borderColor =
-      dataGridConfiguration.dataGridThemeHelper!.gridLineColor!;
-  final double borderWidth =
-      dataGridConfiguration.dataGridThemeHelper!.gridLineStrokeWidth!;
-
   final int rowIndex = (dataCell.rowSpan > 0)
       ? dataCell.rowIndex - dataCell.rowSpan
       : dataCell.rowIndex;
